@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/LocalConnect.Domain/LocalConnect.Domain.csproj" />
+  <Project Path="src/LocalConnect.Application/LocalConnect.Application.csproj" />
+  <Project Path="src/LocalConnect.Infrastructure/LocalConnect.Infrastructure.csproj" />
+  <Project Path="src/LocalConnect.Api/LocalConnect.Api.csproj" />
+</Solution>
