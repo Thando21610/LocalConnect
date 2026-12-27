@@ -21,13 +21,17 @@ import 'shell.dart';
 
 /// Which role may open a path. The API enforces the same rules; this only avoids dead ends.
 String? _guard(Session session, Uri uri) {
-  if (session.loading) return null;
+  if (session.loading) {
+    return null;
+  }
   final path = uri.path;
   final role = session.user?.role;
   if (path == '/signin') {
     if (role == null) return null;
     final next = uri.queryParameters['next'];
-    if (next != null && next.startsWith('/') && !next.startsWith('//')) return next;
+    if (next != null && next.startsWith('/') && !next.startsWith('//')) {
+      return next;
+    }
     return switch (role) { Role.customer => '/', Role.businessOwner => '/biz', Role.admin => '/admin' };
   }
   final Role? needed = path.startsWith('/biz')
