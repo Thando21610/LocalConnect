@@ -46,7 +46,9 @@ class SessionController extends Notifier<Session> {
   Future<void> signOut() async {
     try {
       final token = await _api.store.read();
-      if (token != null) await _api.post('/auth/logout', {'refreshToken': token});
+      if (token != null) {
+        await _api.post('/auth/logout', {'refreshToken': token});
+      }
     } on ApiException {
       // The local session is discarded regardless.
     }
