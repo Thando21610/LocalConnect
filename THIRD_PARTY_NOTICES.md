@@ -25,3 +25,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+
+## Kite Flutter UI package
+
+Source: https://github.com/ColorlibHQ/kite-flutter-admin-dashboard/tree/v0.2.1/packages/kite_ui  
+Copyright (c) 2026 Colorlib  
+License: MIT. The upstream notice and permission terms are retained in the pinned Git dependency.
+
+LocalConnect uses the reusable Kite UI components, design tokens and Shadcn theme bridge, customized with the LocalConnect brand palette and responsive breakpoints. Kite's mock authentication and sample data are not used as production services. Product-specific customer, business and administration workflows are implemented against the LocalConnect API.
