@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' as flutter;
 import 'package:material_ui/material_ui.dart';
 import 'package:kite_ui/shadcn.dart' as shad;
 import 'package:go_router/go_router.dart';
@@ -18,7 +19,7 @@ class LocalConnectApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return shad.ShadApp.router(
       title: 'LocalConnect',
-      themeMode: ThemeMode.system,
+      themeMode: flutter.ThemeMode.system,
       theme: LocalConnectTheme.light,
       darkTheme: LocalConnectTheme.dark,
       routerConfig: _router,
