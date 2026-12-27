@@ -13,6 +13,12 @@ using Xunit;
 
 namespace LocalConnect.Api.Tests;
 
+/// <summary>
+/// The billing test moves the shared clock and changes platform-wide settings, so no other test may run beside it:
+/// tokens issued while the clock is ahead are not yet valid.
+/// </summary>
+[CollectionDefinition(nameof(DiscoveryAndBillingTests), DisableParallelization = true)]
+[Collection(nameof(DiscoveryAndBillingTests))]
 public sealed class DiscoveryAndBillingTests(ApiFactory api)
 {
     private async Task<(HttpClient Owner, BusinessDto Business)> ListedAsync(string name, double? lat, double? lng)
