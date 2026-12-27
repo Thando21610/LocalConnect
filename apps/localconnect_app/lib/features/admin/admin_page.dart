@@ -13,6 +13,19 @@ FutureProvider<T> _admin<T>(Future<T> Function(Ref ref) load) => FutureProvider.
       return load(ref);
     });
 
+final _adminEnquiries = FutureProvider.autoDispose.family<Paged<EnquirySummary>, ({String? status, int page})>((ref, filter) {
+  ref.watch(userIdProvider);
+  return ref.watch(apiClientProvider).one(
+    '/admin/enquiries',
+    (j) => Paged.fromJson(j, EnquirySummary.fromJson),
+    query: {'status': ?filter.status, 'page': filter.page},
+  );
+});
+final _adminEnquiryDetail = FutureProvider.autoDispose.family<EnquiryDetail, String>((ref, id) {
+  ref.watch(userIdProvider);
+  return ref.watch(apiClientProvider).one('/admin/enquiries/$id', EnquiryDetail.fromJson);
+});
+
 final _summary = _admin((ref) => ref.watch(apiClientProvider).one('/admin/summary', AdminSummary.fromJson));
 final _businesses = FutureProvider.autoDispose.family<Paged<Business>, ({String? status, int page})>((ref, filter) {
   ref.watch(userIdProvider);
@@ -30,7 +43,7 @@ final _reports = _admin((ref) => ref.watch(apiClientProvider).many('/admin/repor
 final _categories = _admin((ref) => ref.watch(apiClientProvider).many('/admin/categories', Category.fromJson));
 final _audit = _admin((ref) => ref.watch(apiClientProvider).many('/admin/audit', AuditEntry.fromJson));
 
-enum _Section { businesses, users, reports, categories, audit }
+enum _Section { businesses, users, enquiries, reports, categories, audit }
 
 class AdminPage extends ConsumerStatefulWidget {
   const AdminPage({super.key});
@@ -44,10 +57,21 @@ class _AdminPageState extends ConsumerState<AdminPage> {
   String? _status = 'Pending';
   int _page = 1;
   String _userQuery = '';
+  String? _selectedEnquiry;
+  String? _enquiryStatus;
+  final _replyController = TextEditingController();
+
+  @override
+  void dispose() {
+    _replyController.dispose();
+    super.dispose();
+  }
 
   void _reload() {
     ref.invalidate(_summary);
     ref.invalidate(_businesses);
+    ref.invalidate(_adminEnquiries);
+    if (_selectedEnquiry != null) ref.invalidate(_adminEnquiryDetail(_selectedEnquiry!));
     ref.invalidate(_users);
     ref.invalidate(_reports);
     ref.invalidate(_categories);
@@ -218,6 +242,140 @@ class _AdminPageState extends ConsumerState<AdminPage> {
         ]),
       );
 
+
+  Widget _enquirySection() {
+    final filter = (status: _enquiryStatus, page: _page);
+    final selected = _selectedEnquiry;
+    if (selected != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _selectedEnquiry = null),
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('All enquiries'),
+            ),
+          ),
+          AsyncView(
+            value: ref.watch(_adminEnquiryDetail(selected)),
+            onRetry: () => ref.invalidate(_adminEnquiryDetail(selected)),
+            data: (detail) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _record(detail.enquiry.subject,
+                    '${detail.enquiry.customerName} · ${detail.enquiry.businessName}'
+                    '${detail.itemName == null ? '' : ' · ${detail.itemName}'}',
+                    detail.enquiry.status, const []),
+                for (final message in detail.messages)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.chat_bubble_outline),
+                      title: Text(message.senderName),
+                      subtitle: Text(message.body),
+                      trailing: Text(dateTime(message.createdAt)),
+                    ),
+                  ),
+                if (detail.quotes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text('Quotations', style: TextStyle(fontWeight: FontWeight.w700)),
+                  for (final quote in detail.quotes)
+                    ListTile(
+                      title: Text('${quote.status} · R${quote.total.toStringAsFixed(2)}'),
+                      subtitle: Text(quote.lines.map((line) => line.description).join(', ')),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _replyController,
+                  minLines: 2,
+                  maxLines: 5,
+                  maxLength: 4000,
+                  decoration: const InputDecoration(
+                    labelText: 'Administrator response',
+                    hintText: 'Write a response to the customer and business...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: BusyButton(
+                    label: 'Send response',
+                    onPressed: () async {
+                      final body = _replyController.text.trim();
+                      if (body.isEmpty) return;
+                      await attempt(
+                        context,
+                        () async {
+                          await ref.read(apiClientProvider).post(
+                            '/admin/enquiries/$selected/messages',
+                            {'body': body},
+                          );
+                          _replyController.clear();
+                          ref.invalidate(_adminEnquiryDetail(selected));
+                          ref.invalidate(_adminEnquiries);
+                        },
+                        success: 'Response sent',
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final s in const [null, 'New', 'InProgress', 'Quoted', 'Closed'])
+              ChoiceChip(
+                label: Text(s ?? 'All'),
+                selected: _enquiryStatus == s,
+                onSelected: (_) => setState(() {
+                  _enquiryStatus = s;
+                  _page = 1;
+                }),
+              ),
+          ],
+        ),
+        AsyncView(
+          value: ref.watch(_adminEnquiries(filter)),
+          onRetry: _reload,
+          data: (page) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (page.items.isEmpty)
+                const EmptyState(icon: Icons.inbox_outlined, title: 'No enquiries'),
+              for (final enquiry in page.items)
+                _record(
+                  enquiry.subject,
+                  '${enquiry.customerName} · ${enquiry.businessName} · ${dateTime(enquiry.updatedAt)}',
+                  enquiry.status,
+                  [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(() {
+                        _selectedEnquiry = enquiry.id;
+                        _replyController.clear();
+                      }),
+                      icon: const Icon(Icons.forum_outlined),
+                      label: const Text('Open conversation'),
+                    ),
+                  ],
+                ),
+              _pager(page),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _editCategory(Category? category) => showFormDialog(
         context,
         title: category == null ? 'Add category' : 'Edit category',
@@ -287,6 +445,7 @@ class _AdminPageState extends ConsumerState<AdminPage> {
             for (final (section, label) in const [
               (_Section.businesses, 'Businesses'),
               (_Section.users, 'Users'),
+              (_Section.enquiries, 'Enquiries'),
               (_Section.reports, 'Reports'),
               (_Section.categories, 'Categories'),
               (_Section.audit, 'Audit history'),
@@ -305,6 +464,7 @@ class _AdminPageState extends ConsumerState<AdminPage> {
         switch (_section) {
           _Section.businesses => _businessSection(),
           _Section.users => _userSection(),
+          _Section.enquiries => _enquirySection(),
           _Section.reports => _reportSection(),
           _Section.categories => _categorySection(),
           _Section.audit => _list<AuditEntry>(
