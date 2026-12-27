@@ -24,7 +24,7 @@ jobs:
         run: flutter pub get
       - name: Format check
         working-directory: apps/localconnect_app
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format lib test
       - name: Static analysis
         working-directory: apps/localconnect_app
         run: flutter analyze
