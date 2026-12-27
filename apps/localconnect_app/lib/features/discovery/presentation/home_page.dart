@@ -30,7 +30,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
     final isWide = KiteBreak.isDesktop(context);
     final isMedium = !KiteBreak.isMobile(context);
     final scheme = Theme.of(context).colorScheme;
