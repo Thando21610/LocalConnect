@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 abstract final class LocalConnectTheme {
   static const _seed = Color(0xFF126B57);
