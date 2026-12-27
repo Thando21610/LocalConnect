@@ -1,0 +1,53 @@
+name: LocalConnect CI
+
+on:
+  push:
+    branches: [main, feature/platform-foundation]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter analysis and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        working-directory: apps/localconnect_app
+        run: flutter pub get
+      - name: Apply safe Dart fixes
+        working-directory: apps/localconnect_app
+        run: dart fix --apply
+      - name: Format check
+        working-directory: apps/localconnect_app
+        run: dart format lib test
+      - name: Static analysis
+        working-directory: apps/localconnect_app
+        run: flutter analyze
+      - name: Widget and unit tests
+        working-directory: apps/localconnect_app
+        run: flutter test
+      - name: Configure Flutter Web platform
+        working-directory: apps/localconnect_app
+        run: flutter create . --platforms=web --project-name localconnect_app
+      - name: Build Flutter Web
+        working-directory: apps/localconnect_app
+        run: flutter build web --release --dart-define=API_BASE_URL=https://localconnect-api-production-e545292a.up.railway.app
+
+  backend:
+    name: .NET API build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build solution
+        run: dotnet build LocalConnect.slnx --configuration Release

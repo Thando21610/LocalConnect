@@ -1,0 +1,47 @@
+name: Flutter CI
+
+on:
+  push:
+    branches:
+      - main
+      - feature/platform-foundation
+    paths:
+      - "apps/localconnect_app/**"
+      - "Dockerfile.web"
+      - ".github/workflows/flutter-ci.yml"
+  pull_request:
+    paths:
+      - "apps/localconnect_app/**"
+      - "Dockerfile.web"
+      - ".github/workflows/flutter-ci.yml"
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/localconnect_app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-pub
+
+      - name: Run widget tests
+        run: flutter test --no-pub
+
+      - name: Configure Web platform
+        run: flutter create . --platforms=web --project-name localconnect_app
+
+      - name: Build Web
+        run: flutter build web --release --dart-define=API_BASE_URL=https://localconnect-api-production-e545292a.up.railway.app
