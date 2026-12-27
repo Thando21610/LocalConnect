@@ -51,3 +51,5 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build solution
         run: dotnet build LocalConnect.slnx --configuration Release
+      - name: Run API integration tests
+        run: dotnet test LocalConnect.slnx --configuration Release --no-build
