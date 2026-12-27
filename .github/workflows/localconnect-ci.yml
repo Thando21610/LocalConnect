@@ -34,6 +34,9 @@ jobs:
       - name: Widget and unit tests
         working-directory: apps/localconnect_app
         run: flutter test
+      - name: Configure Flutter Web platform
+        working-directory: apps/localconnect_app
+        run: flutter create . --platforms=web --project-name localconnect_app
       - name: Build Flutter Web
         working-directory: apps/localconnect_app
         run: flutter build web --release --dart-define=API_BASE_URL=https://localconnect-api-production-e545292a.up.railway.app
