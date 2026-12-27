@@ -27,9 +27,12 @@ public sealed class AdminService(IAppDbContext db, TimeProvider clock)
             join u in db.Users on e.CustomerId equals u.Id
             where status == null || e.Status == status
             orderby e.UpdatedAt descending
-            select new EnquirySummaryDto(e.Id, b.Id, b.Name, u.DisplayName, e.Subject, e.Status, e.CreatedAt, e.UpdatedAt);
+            select new { Enquiry = e, Business = b, Customer = u };
         var total = await query.CountAsync(ct);
-        var items = await query.Skip((number - 1) * size).Take(size).ToListAsync(ct);
+        var rows = await query.Skip((number - 1) * size).Take(size).ToListAsync(ct);
+        var items = rows.Select(x => new EnquirySummaryDto(
+            x.Enquiry.Id, x.Business.Id, x.Business.Name, x.Customer.DisplayName,
+            x.Enquiry.Subject, x.Enquiry.Status, x.Enquiry.CreatedAt, x.Enquiry.UpdatedAt)).ToList();
         return new Page<EnquirySummaryDto>(items, number, size, total);
     }
 
