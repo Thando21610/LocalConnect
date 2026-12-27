@@ -1,9 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kite_ui/shadcn.dart';
 
 /// LocalConnect's brand adaptation of the MIT-licensed Kite design system.
-/// Kite supplies the semantic surfaces and component styling; this layer owns
-/// the LocalConnect brand colours so upstream branding is never exposed.
 abstract final class LocalConnectTheme {
   static final ShadThemeData light = ShadThemeData(
     brightness: Brightness.light,
