@@ -164,7 +164,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const Wrap(
                       spacing: 12,
                       runSpacing: 12,
-                      children: const [
+                      children: [
                         _CategoryChip(icon: Icons.restaurant_outlined, label: 'Food & dining'),
                         _CategoryChip(icon: Icons.home_repair_service_outlined, label: 'Home services'),
                         _CategoryChip(icon: Icons.health_and_safety_outlined, label: 'Health & care'),
