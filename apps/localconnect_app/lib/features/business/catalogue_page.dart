@@ -28,7 +28,7 @@ class CataloguePage extends ConsumerWidget {
         onSubmit: (v) async {
           final price = v['price']!.trim().replaceAll(',', '.');
           final parsed = double.tryParse(price);
-          if (price.isNotEmpty && parsed == null) throw const ApiException('Enter the price as a number.');
+          if (price.isNotEmpty && parsed == null) { throw const ApiException('Enter the price as a number.'); }
           final body = {...v, 'price': parsed, 'isActive': v['isActive'] == 'true'};
           final api = ref.read(apiClientProvider);
           await (item == null ? api.post('/business/items', body) : api.put('/business/items/${item.id}', body));
