@@ -8,7 +8,8 @@ RUN curl -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/st
     && tar -xJf /tmp/flutter.tar.xz -C /opt \
     && rm /tmp/flutter.tar.xz
 ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
-RUN flutter precache --web
+RUN git config --global --add safe.directory /opt/flutter \
+    && flutter precache --web
 WORKDIR /workspace
 COPY apps/localconnect_app/ .
 RUN flutter create --platforms=web --project-name localconnect_app .
