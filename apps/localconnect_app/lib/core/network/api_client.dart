@@ -10,7 +10,9 @@ class ApiException implements Exception {
 
   factory ApiException.from(DioException error) {
     final response = error.response;
-    if (response == null) return const ApiException('Could not reach LocalConnect. Check your connection and try again.');
+    if (response == null) {
+      return const ApiException('Could not reach LocalConnect. Check your connection and try again.');
+    }
     final data = response.data;
     final errors = data is Map ? data['errors'] : null;
     final title = data is Map ? data['title'] as String? : null;
@@ -45,7 +47,9 @@ class ApiClient {
           final retryable = error.response?.statusCode == 401 &&
               options.extra['retried'] != true &&
               !const ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/refresh'].contains(options.path);
-          if (!retryable || _accessToken == null) return handler.next(error);
+          if (!retryable || _accessToken == null) {
+            return handler.next(error);
+          }
           try {
             if (await restore() == null) return handler.next(error);
             options.extra['retried'] = true;
