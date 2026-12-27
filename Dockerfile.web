@@ -3,7 +3,7 @@ WORKDIR /workspace
 COPY apps/localconnect_app/ .
 RUN flutter create --platforms=web --project-name localconnect_app .
 RUN flutter pub get
-ARG API_BASE_URL
+ARG API_BASE_URL=https://localconnect-api-production-e545292a.up.railway.app
 RUN flutter build web --release --dart-define=API_BASE_URL=${API_BASE_URL}
 
 FROM nginx:alpine
