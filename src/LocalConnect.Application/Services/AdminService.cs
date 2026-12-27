@@ -18,6 +18,21 @@ public sealed class AdminService(IAppDbContext db, TimeProvider clock)
         await db.Quotes.CountAsync(ct),
         await db.Reports.CountAsync(r => r.Status == ReportStatus.Open, ct));
 
+    public async Task<Page<EnquirySummaryDto>> EnquiriesAsync(EnquiryStatus? status, int? page, int? pageSize, CancellationToken ct)
+    {
+        var (number, size) = Paging.Normalize(page, pageSize);
+        var query =
+            from e in db.Enquiries.AsNoTracking()
+            join b in db.Businesses on e.BusinessId equals b.Id
+            join u in db.Users on e.CustomerId equals u.Id
+            where status == null || e.Status == status
+            select new EnquirySummaryDto(e.Id, b.Id, b.Name, u.DisplayName, e.Subject, e.Status, e.CreatedAt, e.UpdatedAt);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(e => e.UpdatedAt)
+            .Skip((number - 1) * size).Take(size).ToListAsync(ct);
+        return new Page<EnquirySummaryDto>(items, number, size, total);
+    }
+
     public async Task<Page<BusinessDto>> BusinessesAsync(BusinessStatus? status, int? page, int? pageSize, CancellationToken ct)
     {
         var (number, size) = Paging.Normalize(page, pageSize);
