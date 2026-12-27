@@ -11,6 +11,11 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.0.3
   material_ui: ^1.14.0
+  kite_ui:
+    git:
+      url: https://github.com/ColorlibHQ/kite-flutter-admin-dashboard.git
+      ref: v0.2.1
+      path: packages/kite_ui
   go_router: ^17.0.1
   dio: ^5.8.0+1
   flutter_secure_storage: ^10.0.0
