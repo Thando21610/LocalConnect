@@ -175,6 +175,6 @@ Future<bool> showFormDialog(
       actions: [TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Cancel'))],
     ),
   );
-  if (done == true && success != null && context.mounted) showMessage(context, success);
+  if (done == true && success != null && context.mounted) { showMessage(context, success); }
   return done == true;
 }
