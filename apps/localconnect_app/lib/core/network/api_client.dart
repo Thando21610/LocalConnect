@@ -39,7 +39,7 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (_accessToken != null) options.headers['Authorization'] = 'Bearer $_accessToken';
+          if (_accessToken != null) { options.headers['Authorization'] = 'Bearer $_accessToken'; }
           handler.next(options);
         },
         onError: (error, handler) async {
@@ -51,7 +51,7 @@ class ApiClient {
             return handler.next(error);
           }
           try {
-            if (await restore() == null) return handler.next(error);
+            if (await restore() == null) { return handler.next(error); }
             options.extra['retried'] = true;
             handler.resolve(await dio.fetch<dynamic>(options));
           } on DioException catch (retryError) {
@@ -89,7 +89,7 @@ class ApiClient {
     } catch (_) {
       return null; // Secure storage is unavailable; behave as signed out.
     }
-    if (token == null) return null;
+    if (token == null) { return null; }
     try {
       final response = await dio.post<Json>('/api/v1/auth/refresh', data: {'refreshToken': token});
       return await accept(response.data!);
