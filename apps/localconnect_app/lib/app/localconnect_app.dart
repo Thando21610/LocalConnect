@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:kite_ui/shadcn.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/discovery/presentation/home_page.dart';
@@ -15,12 +16,11 @@ class LocalConnectApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
+    return ShadApp.router(
       title: 'LocalConnect',
-      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
       theme: LocalConnectTheme.light,
       darkTheme: LocalConnectTheme.dark,
-      themeMode: ThemeMode.system,
       routerConfig: _router,
     );
   }
