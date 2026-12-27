@@ -71,7 +71,9 @@ class _AdminPageState extends ConsumerState<AdminPage> {
     ref.invalidate(_summary);
     ref.invalidate(_businesses);
     ref.invalidate(_adminEnquiries);
-    if (_selectedEnquiry != null) ref.invalidate(_adminEnquiryDetail(_selectedEnquiry!));
+    if (_selectedEnquiry != null) {
+      ref.invalidate(_adminEnquiryDetail(_selectedEnquiry!));
+    }
     ref.invalidate(_users);
     ref.invalidate(_reports);
     ref.invalidate(_categories);
