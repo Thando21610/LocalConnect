@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <ProjectReference Include="../LocalConnect.Domain/LocalConnect.Domain.csproj" />
   </ItemGroup>
 </Project>
