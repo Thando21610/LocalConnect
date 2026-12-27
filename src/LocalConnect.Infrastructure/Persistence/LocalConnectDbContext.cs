@@ -1,6 +1,7 @@
 using LocalConnect.Application.Abstractions;
 using LocalConnect.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace LocalConnect.Infrastructure.Persistence;
 
@@ -20,6 +21,18 @@ public sealed class LocalConnectDbContext(DbContextOptions<LocalConnectDbContext
     public DbSet<Favourite> Favourites => Set<Favourite>();
     public DbSet<ModerationReport> Reports => Set<ModerationReport>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<SubscriptionPlan> Plans => Set<SubscriptionPlan>();
+    public DbSet<BillingSettings> BillingSettings => Set<BillingSettings>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentProof> PaymentProofs => Set<PaymentProof>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+
+    public async Task<IDbContextTransaction> BeginLockedAsync(long lockKey, CancellationToken cancellationToken = default)
+    {
+        var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({lockKey})", cancellationToken);
+        return transaction;
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -70,6 +83,7 @@ public sealed class LocalConnectDbContext(DbContextOptions<LocalConnectDbContext
         {
             e.HasIndex(b => b.OwnerId).IsUnique();
             e.HasIndex(b => new { b.Status, b.CategoryId });
+            e.HasIndex(b => new { b.Latitude, b.Longitude });
             e.Property(b => b.Name).HasMaxLength(120);
             e.Property(b => b.Description).HasMaxLength(2000);
             e.Property(b => b.City).HasMaxLength(80);
@@ -138,6 +152,52 @@ public sealed class LocalConnectDbContext(DbContextOptions<LocalConnectDbContext
             e.Property(r => r.Resolution).HasMaxLength(1000);
             e.HasOne<Business>().WithMany().HasForeignKey(r => r.BusinessId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(r => r.ReporterId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SubscriptionPlan>(e =>
+        {
+            e.Property(p => p.Name).HasMaxLength(60);
+            e.Property(p => p.Description).HasMaxLength(500);
+            e.HasIndex(p => p.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<BillingSettings>(e =>
+        {
+            e.Property(s => s.Id).ValueGeneratedNever();
+            e.Property(s => s.AccountName).HasMaxLength(100);
+            e.Property(s => s.BankName).HasMaxLength(60);
+            e.Property(s => s.AccountNumber).HasMaxLength(34);
+            e.Property(s => s.BranchCode).HasMaxLength(20);
+            e.Property(s => s.Instructions).HasMaxLength(500);
+            e.Ignore(s => s.IsConfigured);
+        });
+
+        modelBuilder.Entity<Payment>(e =>
+        {
+            e.HasIndex(p => p.Reference).IsUnique();
+            e.HasIndex(p => new { p.BusinessId, p.Status });
+            e.Property(p => p.Reference).HasMaxLength(20);
+            e.Property(p => p.PlanName).HasMaxLength(60);
+            e.Property(p => p.ProofFileName).HasMaxLength(120);
+            e.Property(p => p.ProofContentType).HasMaxLength(40);
+            e.Property(p => p.ReviewNote).HasMaxLength(1000);
+            e.HasOne<Business>().WithMany().HasForeignKey(p => p.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(p => p.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PaymentProof>(e =>
+        {
+            e.HasKey(p => p.PaymentId);
+            e.HasOne<Payment>().WithOne().HasForeignKey<PaymentProof>(p => p.PaymentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Subscription>(e =>
+        {
+            e.HasIndex(s => s.PaymentId).IsUnique();
+            e.HasIndex(s => new { s.BusinessId, s.EndsAt });
+            e.Property(s => s.PlanName).HasMaxLength(60);
+            e.HasOne<Business>().WithMany().HasForeignKey(s => s.BusinessId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Payment>().WithOne().HasForeignKey<Subscription>(s => s.PaymentId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AuditEvent>(e =>

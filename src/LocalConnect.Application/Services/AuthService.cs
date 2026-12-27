@@ -164,7 +164,7 @@ public sealed class AuthService(IAppDbContext db, ICredentialHasher hasher, ITok
         return true;
     }
 
-    private static void CheckPassword(Validator check, string? password, string field) =>
+    public static void CheckPassword(Validator check, string? password, string field) =>
         check.Check(
             password is { Length: >= 10 and <= 128 } && password.Any(char.IsLetter) && password.Any(char.IsDigit),
             field,

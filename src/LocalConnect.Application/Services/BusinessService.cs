@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LocalConnect.Application.Services;
 
 /// <summary>BizAssist. Every method resolves the business from the signed-in owner, never from client input.</summary>
-public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
+public sealed class BusinessService(IAppDbContext db, TimeProvider clock, BillingService billing)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -16,9 +16,17 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
 
     public async Task<BusinessDto> CreateAsync(Guid ownerId, BusinessRequest request, CancellationToken ct)
     {
-        await ValidateAsync(request, ct);
+        var business = await AddAsync(ownerId, request, ct);
+        await db.SaveChangesAsync(ct);
+        return BusinessDto.From(await OwnedAsync(business.OwnerId, ct));
+    }
+
+    /// <summary>Validates and tracks a new listing without saving, for owners and administrators.</summary>
+    public async Task<Business> AddAsync(Guid ownerId, BusinessRequest request, CancellationToken ct)
+    {
+        await ValidateAsync(request, null, ct);
         if (await db.Businesses.AnyAsync(b => b.OwnerId == ownerId, ct))
-            throw AppException.Conflict("You already have a business profile.");
+            throw AppException.Conflict("This account already has a business profile.");
 
         var business = new Business
         {
@@ -31,14 +39,13 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
         };
         Apply(business, request);
         db.Businesses.Add(business);
-        await db.SaveChangesAsync(ct);
-        return BusinessDto.From(await OwnedAsync(ownerId, ct));
+        return business;
     }
 
     public async Task<BusinessDto> UpdateAsync(Guid ownerId, BusinessRequest request, CancellationToken ct)
     {
-        await ValidateAsync(request, ct);
-        var business = await OwnedAsync(ownerId, ct);
+        var business = await EditableAsync(ownerId, ct);
+        await ValidateAsync(request, business.CategoryId, ct);
         var renamed = business.Name != request.Name.Trim();
         Apply(business, request);
         // A rejected listing is resubmitted by editing it, and a renamed one is checked again.
@@ -65,6 +72,27 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
 
     public async Task<ItemDto> SaveItemAsync(Guid ownerId, Guid? itemId, ItemRequest request, CancellationToken ct)
     {
+        ValidateItem(request);
+        var business = await EditableAsync(ownerId, ct);
+        if (itemId is null)
+        {
+            // Locked so concurrent requests cannot both take the last slot of a plan.
+            await using var transaction = await db.BeginLockedAsync(LockKeys.Billing, ct);
+            var entitlements = await billing.EntitlementsAsync(business.Id, ct);
+            if (entitlements.MaxCatalogueItems is { } max && entitlements.CatalogueItems >= max)
+                throw AppException.Forbidden($"Your plan allows {max} listed items. Archive one or upgrade under Subscription.");
+            var created = await WriteItemAsync(business.Id, null, request, ct);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return ItemDto.From(created);
+        }
+
+        var item = await WriteItemAsync(business.Id, itemId, request, ct);
+        await db.SaveChangesAsync(ct);
+        return ItemDto.From(item);
+    }
+
+    public static void ValidateItem(ItemRequest request) =>
         new Validator()
             .Text(request.Name, "name", 2, 120)
             .Optional(request.Description, "description", 2000)
@@ -73,16 +101,18 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
             .Check(request.Price is null or >= 0 and <= 100_000_000, "price", "Enter a price of zero or more.")
             .ThrowIfInvalid();
 
-        var business = await OwnedAsync(ownerId, ct);
+    /// <summary>Tracks an item change without saving. The caller has already authorised the business.</summary>
+    public async Task<CatalogueItem> WriteItemAsync(Guid businessId, Guid? itemId, ItemRequest request, CancellationToken ct)
+    {
         CatalogueItem item;
         if (itemId is null)
         {
-            item = new CatalogueItem { BusinessId = business.Id, Name = string.Empty, CreatedAt = Now };
+            item = new CatalogueItem { BusinessId = businessId, Name = string.Empty, CreatedAt = Now };
             db.CatalogueItems.Add(item);
         }
         else
         {
-            item = await ItemAsync(business.Id, itemId.Value, ct);
+            item = await ItemAsync(businessId, itemId.Value, ct);
         }
 
         item.Type = request.Type;
@@ -91,13 +121,12 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
         item.Price = request.Price is null ? null : Math.Round(request.Price.Value, 2);
         item.Unit = Clean.Trimmed(request.Unit);
         item.IsActive = request.IsActive;
-        await db.SaveChangesAsync(ct);
-        return ItemDto.From(item);
+        return item;
     }
 
     public async Task ArchiveItemAsync(Guid ownerId, Guid itemId, CancellationToken ct)
     {
-        var business = await OwnedAsync(ownerId, ct);
+        var business = await EditableAsync(ownerId, ct);
         var item = await ItemAsync(business.Id, itemId, ct);
         item.IsArchived = true;
         item.IsActive = false;
@@ -124,6 +153,14 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
             await quotes.Where(q => q.Status == QuoteStatus.Accepted).SumAsync(q => q.Total, ct));
     }
 
+    private async Task<Business> EditableAsync(Guid ownerId, CancellationToken ct)
+    {
+        var business = await OwnedAsync(ownerId, ct);
+        return business.ArchivedAt is null
+            ? business
+            : throw AppException.Forbidden("This listing has been removed by an administrator.");
+    }
+
     private async Task<CatalogueItem> ItemAsync(Guid businessId, Guid itemId, CancellationToken ct) =>
         await db.CatalogueItems.SingleOrDefaultAsync(i => i.Id == itemId && i.BusinessId == businessId && !i.IsArchived, ct)
         ?? throw AppException.NotFound("Item");
@@ -132,13 +169,17 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
         await db.Businesses.Include(b => b.Category).SingleOrDefaultAsync(b => b.OwnerId == ownerId, ct)
         ?? throw AppException.NotFound("Business profile");
 
-    private async Task ValidateAsync(BusinessRequest r, CancellationToken ct)
+    /// <param name="currentCategory">A listing may keep its category after it is deactivated.</param>
+    public async Task ValidateAsync(BusinessRequest r, int? currentCategory, CancellationToken ct)
     {
-        var categoryOk = await db.Categories.AnyAsync(c => c.Id == r.CategoryId && c.IsActive, ct);
+        var categoryOk = await db.Categories.AnyAsync(c => c.Id == r.CategoryId && (c.IsActive || c.Id == currentCategory), ct);
         var website = Clean.Trimmed(r.Website);
         var email = Clean.Trimmed(r.Email);
         new Validator()
             .Check(categoryOk, "categoryId", "Choose a category.")
+            .Check((r.Latitude is null) == (r.Longitude is null), "latitude", "Give both latitude and longitude, or neither.")
+            .Check(r.Latitude is null or >= -90 and <= 90, "latitude", "Latitude is between -90 and 90.")
+            .Check(r.Longitude is null or >= -180 and <= 180, "longitude", "Longitude is between -180 and 180.")
             .Text(r.Name, "name", 2, 120)
             .Text(r.Description, "description", 10, 2000)
             .Text(r.City, "city", 2, 80)
@@ -153,9 +194,11 @@ public sealed class BusinessService(IAppDbContext db, TimeProvider clock)
             .ThrowIfInvalid();
     }
 
-    private void Apply(Business b, BusinessRequest r)
+    public void Apply(Business b, BusinessRequest r)
     {
         b.CategoryId = r.CategoryId;
+        b.Latitude = r.Latitude;
+        b.Longitude = r.Longitude;
         b.Name = r.Name.Trim();
         b.Description = r.Description.Trim();
         b.City = r.City.Trim();
