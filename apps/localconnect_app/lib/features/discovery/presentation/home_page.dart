@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class HomePage extends StatefulWidget {
+import '../../../core/network/api_providers.dart';
+
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends ConsumerState<HomePage> {
   int _selectedIndex = 0;
   final _searchController = TextEditingController();
 
@@ -30,6 +33,7 @@ class _HomePageState extends State<HomePage> {
     final isWide = width >= 900;
     final isMedium = width >= 600;
     final scheme = Theme.of(context).colorScheme;
+    final apiStatus = ref.watch(apiHealthProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -131,7 +135,30 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 18),
+                    apiStatus.when(
+                      data: (connected) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: Chip(
+                          avatar: Icon(
+                            connected ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+                            size: 18,
+                            color: connected ? scheme.primary : scheme.error,
+                          ),
+                          label: Text(connected ? 'Platform connected' : 'Reconnecting to platform'),
+                          side: BorderSide(color: connected ? scheme.primary.withValues(alpha: .25) : scheme.error.withValues(alpha: .25)),
+                        ),
+                      ),
+                      loading: () => const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Chip(
+                          avatar: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                          label: Text('Connecting to platform'),
+                        ),
+                      ),
+                      error: (_, __) => const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: 18),
                     Text('Explore categories', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 14),
                     Wrap(
