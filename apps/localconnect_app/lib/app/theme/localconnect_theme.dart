@@ -3,16 +3,18 @@ import 'package:kite_ui/shadcn.dart';
 
 /// LocalConnect's brand adaptation of the MIT-licensed Kite design system.
 abstract final class LocalConnectTheme {
-  static final ShadThemeData light = ShadThemeData(
+  static const _green = Color(0xFF126B57);
+
+  static final ShadThemeData shadLight = ShadThemeData(
     brightness: Brightness.light,
     colorScheme: const ShadSlateColorScheme.light().copyWith(
-      primary: const Color(0xFF126B57),
+      primary: _green,
       primaryForeground: Colors.white,
-      ring: const Color(0xFF126B57),
+      ring: _green,
     ),
   );
 
-  static final ShadThemeData dark = ShadThemeData(
+  static final ShadThemeData shadDark = ShadThemeData(
     brightness: Brightness.dark,
     colorScheme: const ShadSlateColorScheme.dark().copyWith(
       primary: const Color(0xFF55C7A3),
@@ -20,4 +22,13 @@ abstract final class LocalConnectTheme {
       ring: const Color(0xFF55C7A3),
     ),
   );
+
+  static ThemeData material(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(seedColor: _green, brightness: brightness);
+    return ThemeData(
+      colorScheme: scheme,
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+      cardTheme: const CardThemeData(margin: EdgeInsets.symmetric(vertical: 6)),
+    );
+  }
 }
