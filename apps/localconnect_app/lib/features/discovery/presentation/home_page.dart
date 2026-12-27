@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/network/api_providers.dart';
 
@@ -30,8 +31,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 900;
-    final isMedium = width >= 600;
+    final isWide = KiteBreak.isDesktop(context);
+    final isMedium = !KiteBreak.isMobile(context);
     final scheme = Theme.of(context).colorScheme;
     final apiStatus = ref.watch(apiHealthProvider);
 
@@ -84,8 +85,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 constraints: const BoxConstraints(maxWidth: 1180),
                 child: ListView(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isMedium ? 32 : 20,
-                    vertical: 28,
+                    horizontal: isMedium ? KiteSpace.xxl : KiteSpace.lg,
+                    vertical: KiteSpace.xxl,
                   ),
                   children: [
                     Container(
