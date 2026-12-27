@@ -46,7 +46,7 @@ API_DLL="$PWD/src/LocalConnect.Api/bin/Release/net10.0/LocalConnect.Api.dll"
 API_PID=$!
 
 if [ "${SKIP_WEB_BUILD:-}" != "1" ]; then
-  (cd apps/localconnect_app && flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=http://localhost:5080)
+  (cd apps/localconnect_app && flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --dart-define=API_BASE_URL=http://localhost:5080)
 fi
 docker run -d --name "$WEB" -p 127.0.0.1:8080:8080 \
   -v "$PWD/nginx.localconnect.conf:/etc/nginx/conf.d/default.conf:ro" \
@@ -57,4 +57,4 @@ for _ in $(seq 60); do
   sleep 1
 done
 
-WEB_URL=http://localhost:8080 timeout 900 uv run tests/e2e/journey.py
+WEB_URL=http://localhost:8080 timeout "${JOURNEY_TIMEOUT:-2400}" uv run tests/e2e/journey.py

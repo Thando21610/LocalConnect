@@ -108,6 +108,12 @@ def see(page, text):
     reveal(page, page.get_by_text(pattern).or_(page.get_by_label(pattern)).or_(page.get_by_role("group", name=pattern)))
 
 
+def toast(page, text):
+    """A snackbar is pinned to the screen and short-lived: poll for it without scrolling."""
+    pattern = re.compile(re.escape(text))
+    expect(page.get_by_text(pattern).or_(page.get_by_label(pattern)).first).to_be_attached()
+
+
 def go(page, path):
     page.goto(f"{WEB}/#{path}")
     settle(page, 1800)
@@ -171,14 +177,14 @@ def discovery_and_conversation(owner, admin, customer):
     press(owner, "Save item")
     press(owner, "Archive Temporary item")
     press(owner, "Archive")
-    see(owner, "Item archived")
+    toast(owner, "Item archived")
     step("owner creates, edits and archives catalogue items")
 
     sign_in(admin, ADMIN_EMAIL, ADMIN_PASSWORD)
     see(admin, BUSINESS)
     shot(admin, "01-admin-pending", (1280, 800))
     press(admin, "Verify")
-    see(admin, "Verify: done")
+    toast(admin, "Verify: done")
     step("admin verifies the business")
 
     register(customer, None, "E2E Customer", CUSTOMER_EMAIL)
@@ -248,7 +254,7 @@ def discovery_and_conversation(owner, admin, customer):
     fill(customer, "Current password", PASSWORD)
     fill(customer, "New password", new_password)
     press(customer, "Update password")
-    see(customer, "Password changed")
+    toast(customer, "Password changed")
     press(customer, "Sign out")
     settle(customer, 1500)
     sign_in(customer, CUSTOMER_EMAIL, new_password)
@@ -293,7 +299,7 @@ def administration(owner, admin):
     fill(admin, "Email", person_email)
     fill(admin, "Temporary password", PASSWORD)
     press(admin, "Save user")
-    see(admin, "User saved")
+    toast(admin, "User saved")
     fill(admin, "Search by name or email, then press Enter", person_email)
     admin.keyboard.press("Enter")
     settle(admin, 1500)
@@ -308,14 +314,14 @@ def administration(owner, admin):
     press(admin, "Confirm")
     see(admin, "Suspended")
     press(admin, "Reactivate user")
-    see(admin, "Reactivate user: done")
+    toast(admin, "Reactivate user: done")
     shot(admin, "08-admin-user-detail", (1280, 800))
     press(admin, "Delete user")
     fill(admin, "Reason", "E2E delete")
     press(admin, "Confirm")
     see(admin, "Deleted")
     press(admin, "Restore user")
-    see(admin, "Restore user: done")
+    toast(admin, "Restore user: done")
     step("admin creates, edits, changes role, suspends, deletes and restores a user")
 
     second = owner
@@ -353,7 +359,7 @@ def administration(owner, admin):
     press(admin, "Confirm")
     see(admin, "Archived")
     press(admin, "Restore")
-    see(admin, "Restore: done")
+    toast(admin, "Restore: done")
     step("admin creates, edits, stocks, reassigns, archives and restores a business")
 
     category = f"E2E Category {RUN}"
@@ -371,16 +377,16 @@ def administration(owner, admin):
     see(admin, "Hidden")
     press(admin, f"Delete {category} renamed")
     press(admin, "Delete category")
-    see(admin, "Category deleted")
+    toast(admin, "Category deleted")
     step("admin creates, edits, hides and deletes a category")
 
     go(admin, "/admin?section=enquiries")
     press(admin, "Open conversation")
     fill(admin, "Administrator response", "This is the platform team.")
     press(admin, "Send response")
-    see(admin, "Response sent")
+    toast(admin, "Response sent")
     chip(admin, "Closed")
-    see(admin, "Status updated")
+    toast(admin, "Status updated")
     step("admin replies to an enquiry and changes its status")
     return second
 
@@ -393,13 +399,13 @@ def billing(owner, admin):
     fill(admin, "Account number", "0000000000")
     fill(admin, "Branch code", "000000")
     press(admin, "Save details")
-    see(admin, "Banking details saved")
+    toast(admin, "Banking details saved")
     press(admin, "Add plan")
     fill(admin, "Plan name", f"Test plan {RUN}")
     fill(admin, "Price in rand", "1")
     fill(admin, "Lasts how many days", "30")
     press(admin, "Save plan")
-    see(admin, "Plan saved")
+    toast(admin, "Plan saved")
 
     go(owner, "/biz/billing")
     press(owner, f"Choose Test plan {RUN}")
@@ -416,7 +422,7 @@ def billing(owner, admin):
     press(admin, "Refresh")
     press(admin, "Approve")
     press(admin, "Confirm payment received")
-    see(admin, "Payment approved")
+    toast(admin, "Payment approved")
     shot(admin, "11-admin-payments", (1280, 800))
     go(owner, "/biz")
     go(owner, "/biz/billing")
