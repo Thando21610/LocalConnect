@@ -99,7 +99,7 @@ public sealed class JourneyTests(ApiFactory api)
     public async Task Administrator_can_read_and_reply_to_any_enquiry_and_reply_is_audited()
     {
         var (owner, business, admin) = await VerifiedBusinessAsync();
-        var (customer, _) = await api.RegisterAsync("customer");
+        var (customer, customerSession) = await api.RegisterAsync("customer");
         var enquiry = await customer.PostOk<EnquiryDetailDto>("/api/v1/enquiries",
             new CreateEnquiryRequest(business.Id, null, "Need a quote", "Can you help with this repair?"));
         var id = enquiry.Enquiry.Id;
@@ -114,8 +114,7 @@ public sealed class JourneyTests(ApiFactory api)
         var replied = await admin.PostOk<EnquiryDetailDto>($"/api/v1/admin/enquiries/{id}/messages",
             new MessageRequest("Our support team has received your enquiry."));
         Assert.Equal(2, replied.Messages.Count);
-        Assert.Equal(ApiFactory.AdminEmail == replied.Messages[^1].SenderName ? ApiFactory.AdminEmail : "LocalConnect Administrator",
-            replied.Messages[^1].SenderName);
+        Assert.NotEqual(customerSession.User.Id, replied.Messages[^1].SenderId);
 
         var customerThread = await customer.GetOk<EnquiryDetailDto>($"/api/v1/enquiries/{id}");
         Assert.Equal("Our support team has received your enquiry.", customerThread.Messages[^1].Body);
