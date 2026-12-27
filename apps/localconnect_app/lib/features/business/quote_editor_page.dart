@@ -50,7 +50,7 @@ class _QuoteEditorPageState extends ConsumerState<QuoteEditorPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.quoteId != null) _load();
+    if (widget.quoteId != null) { _load(); }
   }
 
   Future<void> _load() async {
@@ -196,7 +196,7 @@ class _QuoteEditorPageState extends ConsumerState<QuoteEditorPage> {
                         lastDate: now.add(const Duration(days: 360)),
                         initialDate: _validUntil.isBefore(now) ? now : _validUntil,
                       );
-                      if (picked != null && mounted) setState(() => _validUntil = picked);
+                      if (picked != null && mounted) { setState(() => _validUntil = picked); }
                     },
                     child: const Text('Change date'),
                   ),
