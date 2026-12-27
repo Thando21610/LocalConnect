@@ -96,6 +96,38 @@ public sealed class JourneyTests(ApiFactory api)
     }
 
     [Fact]
+    public async Task Administrator_can_read_and_reply_to_any_enquiry_and_reply_is_audited()
+    {
+        var (owner, business, admin) = await VerifiedBusinessAsync();
+        var (customer, _) = await api.RegisterAsync("customer");
+        var enquiry = await customer.PostOk<EnquiryDetailDto>("/api/v1/enquiries",
+            new CreateEnquiryRequest(business.Id, null, "Need a quote", "Can you help with this repair?"));
+        var id = enquiry.Enquiry.Id;
+
+        var inbox = await admin.GetOk<Page<EnquirySummaryDto>>("/api/v1/admin/enquiries?page=1&pageSize=10");
+        Assert.Contains(inbox.Items, item => item.Id == id && item.CustomerName == enquiry.Enquiry.CustomerName);
+
+        var detail = await admin.GetOk<EnquiryDetailDto>($"/api/v1/admin/enquiries/{id}");
+        Assert.Single(detail.Messages);
+        Assert.Equal("Can you help with this repair?", detail.Messages[0].Body);
+
+        var replied = await admin.PostOk<EnquiryDetailDto>($"/api/v1/admin/enquiries/{id}/messages",
+            new MessageRequest("Our support team has received your enquiry."));
+        Assert.Equal(2, replied.Messages.Count);
+        Assert.Equal(ApiFactory.AdminEmail == replied.Messages[^1].SenderName ? ApiFactory.AdminEmail : "LocalConnect Administrator",
+            replied.Messages[^1].SenderName);
+
+        var customerThread = await customer.GetOk<EnquiryDetailDto>($"/api/v1/enquiries/{id}");
+        Assert.Equal("Our support team has received your enquiry.", customerThread.Messages[^1].Body);
+
+        var audit = await admin.GetOk<List<AuditDto>>("/api/v1/admin/audit");
+        Assert.Contains(audit, item => item.Action == "enquiry.admin_reply" && item.TargetId == id.ToString());
+
+        Assert.Equal(HttpStatusCode.Forbidden, await owner.Status(HttpMethod.Get, $"/api/v1/admin/enquiries/{id}"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await api.CreateClient().Status(HttpMethod.Get, $"/api/v1/admin/enquiries/{id}"));
+    }
+
+    [Fact]
     public async Task Other_tenants_cannot_read_or_change_anything()
     {
         var (owner, business, _) = await VerifiedBusinessAsync();
