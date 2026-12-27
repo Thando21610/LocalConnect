@@ -27,7 +27,7 @@ String? _guard(Session session, Uri uri) {
   final path = uri.path;
   final role = session.user?.role;
   if (path == '/signin') {
-    if (role == null) return null;
+    if (role == null) { return null; }
     final next = uri.queryParameters['next'];
     if (next != null && next.startsWith('/') && !next.startsWith('//')) {
       return next;
@@ -42,8 +42,8 @@ String? _guard(Session session, Uri uri) {
               ? Role.customer
               : null;
   final signedInOnly = needed != null || path == '/account' || path.startsWith('/enquiries') || path == '/quotes';
-  if (signedInOnly && role == null) return Uri(path: '/signin', queryParameters: {'next': '$uri'}).toString();
-  if (needed != null && role != needed) return '/';
+  if (signedInOnly && role == null) { return Uri(path: '/signin', queryParameters: {'next': '$uri'}).toString(); }
+  if (needed != null && role != needed) { return '/'; }
   return null;
 }
 
