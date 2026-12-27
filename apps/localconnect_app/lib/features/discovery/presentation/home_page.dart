@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/network/api_providers.dart';
 
@@ -47,10 +48,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         actions: [
           if (isWide)
-            TextButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.storefront_outlined),
-              label: const Text('For businesses'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: KiteButton.secondary(
+                onPressed: () => setState(() => _selectedIndex = 3),
+                child: const Text('For businesses'),
+              ),
             ),
           const SizedBox(width: 8),
           Padding(
@@ -183,21 +186,25 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                        child: Column(
-                          children: [
-                            Icon(Icons.store_mall_directory_outlined, size: 42, color: scheme.primary),
-                            const SizedBox(height: 12),
-                            Text('Local listings are coming online', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Business profiles will appear here as owners join and publish their listings.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          ],
+                    SizedBox(
+                      height: 190,
+                      child: KiteCard(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.store_mall_directory_outlined, size: 42, color: scheme.primary),
+                              const SizedBox(height: 12),
+                              Text('Local listings are coming online', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Business profiles will appear here as owners join and publish their listings.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
