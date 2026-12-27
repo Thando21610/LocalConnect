@@ -1,0 +1,71 @@
+# Proposed replacement for .github/workflows/localconnect-ci.yml.
+# The automation that wrote it cannot push workflow files: copy it there by hand.
+# It covers everything flutter-ci.yml does, so that file can be deleted.
+name: LocalConnect CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.4 # keep in step with Dockerfile.web
+
+jobs:
+  backend:
+    name: .NET build and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build LocalConnect.slnx --configuration Release
+      - run: dotnet test --solution LocalConnect.slnx --configuration Release --no-build
+
+  flutter:
+    name: Flutter analysis, tests and web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/localconnect_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter create . --platforms=web --project-name localconnect_app
+      - run: flutter build web --release --dart-define=API_BASE_URL=https://localconnect-api-production-e545292a.up.railway.app
+
+  e2e:
+    name: Browser journeys on a throwaway database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --with playwright==1.57.0 playwright install --with-deps chromium
+      - run: tests/e2e/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: /tmp/e2e-shots
+          if-no-files-found: ignore
