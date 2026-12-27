@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../core/network/api_client.dart';
 import '../../core/network/api_providers.dart';
 import '../../core/widgets/common.dart';
 import '../enquiries/providers.dart';
@@ -66,8 +65,8 @@ class _QuoteEditorPageState extends ConsumerState<QuoteEditorPage> {
         ..addAll([for (final l in quote.lines) _Line(l.description, '${l.quantity}', l.unitPrice.toStringAsFixed(2))]);
       _notes.text = quote.notes ?? '';
       _validUntil = quote.validUntil;
-    } on ApiException catch (error) {
-      if (mounted) showMessage(context, '$error');
+    } catch (error) {
+      if (mounted) showMessage(context, errorText(error));
     }
     if (mounted) setState(() => _loading = false);
   }

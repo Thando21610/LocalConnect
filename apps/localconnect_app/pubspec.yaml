@@ -27,6 +27,8 @@ dependencies:
   equatable: ^2.0.7
   fpdart: ^1.2.0
   uuid: ^4.3.3
+  geolocator: ^14.0.1
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

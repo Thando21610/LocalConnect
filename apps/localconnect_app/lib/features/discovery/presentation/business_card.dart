@@ -17,7 +17,19 @@ class BusinessCard extends StatelessWidget {
         contentPadding: const EdgeInsets.all(14),
         leading: KiteAvatar(name: business.name, size: 44),
         title: Text(business.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text('${business.category} · ${business.city}\n${business.description}', maxLines: 3, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [
+            [
+              if (business.distanceKm != null) '${business.distanceKm} km away',
+              if (business.featured) 'Featured',
+              business.category,
+              business.city,
+            ].join(' · '),
+            business.description,
+          ].join('\n'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.go('/businesses/${business.id}'),
       ),

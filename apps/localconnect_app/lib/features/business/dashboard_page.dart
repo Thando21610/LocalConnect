@@ -30,7 +30,9 @@ class DashboardPage extends ConsumerWidget {
                 action: FilledButton(onPressed: () => context.go('/biz/profile'), child: const Text('Create business profile')),
               );
             }
-            final notice = switch (business.status) {
+            final notice = business.isArchived
+                ? 'An administrator removed this listing. It is hidden and cannot be edited.'
+                : switch (business.status) {
               'Pending' => 'Waiting for verification. Your listing is not public yet.',
               'Rejected' => 'Not approved: ${business.statusReason}. Edit your profile to resubmit.',
               'Suspended' => 'Suspended: ${business.statusReason}. Your listing is hidden.',
@@ -66,11 +68,16 @@ class DashboardPage extends ConsumerWidget {
                       icon: const Icon(Icons.inventory_2_outlined, size: 18),
                       label: const Text('Products and services'),
                     ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => context.go('/biz/billing'),
+                      icon: const Icon(Icons.payments_outlined, size: 18),
+                      label: const Text('Subscription'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 KiteStatGrid(
-                  height: 120,
+                  height: 130,
                   minTileWidth: 160,
                   children: [
                     KiteStat(label: 'New enquiries', value: '${d.newEnquiries}'),

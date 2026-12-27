@@ -3,10 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
-import '../../core/network/api_client.dart';
 import '../../core/network/api_providers.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/form.dart';
+import 'forms.dart';
 import 'providers.dart';
 
 class CataloguePage extends ConsumerWidget {
@@ -17,19 +17,9 @@ class CataloguePage extends ConsumerWidget {
         title: item == null ? 'Add product or service' : 'Edit ${item.name}',
         submitLabel: 'Save item',
         success: 'Item saved',
-        fields: [
-          FieldSpec('type', 'Type', initial: item?.type ?? 'Service', required: true, choices: const {'Service': 'Service', 'Product': 'Product'}),
-          FieldSpec('name', 'Name', initial: item?.name ?? '', required: true),
-          FieldSpec('description', 'Description', initial: item?.description ?? '', lines: 3),
-          FieldSpec('price', 'Price in rand (blank for on request)', initial: item?.price?.toStringAsFixed(2) ?? '', keyboard: TextInputType.number),
-          FieldSpec('unit', 'Unit, e.g. hour or item', initial: item?.unit ?? ''),
-          FieldSpec('isActive', 'Visibility', initial: '${item?.isActive ?? true}', required: true, choices: const {'true': 'Published', 'false': 'Paused'}),
-        ],
+        fields: itemFields(item),
         onSubmit: (v) async {
-          final price = v['price']!.trim().replaceAll(',', '.');
-          final parsed = double.tryParse(price);
-          if (price.isNotEmpty && parsed == null) { throw const ApiException('Enter the price as a number.'); }
-          final body = {...v, 'price': parsed, 'isActive': v['isActive'] == 'true'};
+          final body = itemBody(v);
           final api = ref.read(apiClientProvider);
           await (item == null ? api.post('/business/items', body) : api.put('/business/items/${item.id}', body));
           ref.invalidate(itemsProvider);

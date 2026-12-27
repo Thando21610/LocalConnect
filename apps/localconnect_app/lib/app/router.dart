@@ -5,8 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../core/models.dart';
 import '../features/account/account_page.dart';
 import '../features/admin/admin_page.dart';
+import '../features/admin/business_admin.dart';
+import '../features/admin/user_admin.dart';
+import '../features/assistant/assistant_page.dart';
 import '../features/auth/auth_page.dart';
 import '../features/auth/session.dart';
+import '../features/billing/billing_page.dart';
 import '../features/business/catalogue_page.dart';
 import '../features/business/dashboard_page.dart';
 import '../features/business/profile_form_page.dart';
@@ -41,7 +45,7 @@ String? _guard(Session session, Uri uri) {
           : path == '/saved'
               ? Role.customer
               : null;
-  final signedInOnly = needed != null || path == '/account' || path.startsWith('/enquiries') || path == '/quotes';
+  final signedInOnly = needed != null || path == '/account' || path == '/assistant' || path.startsWith('/enquiries') || path == '/quotes';
   if (signedInOnly && role == null) { return Uri(path: '/signin', queryParameters: {'next': '$uri'}).toString(); }
   if (needed != null && role != needed) { return '/'; }
   return null;
@@ -77,7 +81,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               quoteId: s.uri.queryParameters['quote'],
             ),
           ),
-          GoRoute(path: '/admin', builder: (_, _) => const AdminPage()),
+          GoRoute(path: '/biz/billing', builder: (_, _) => const BillingPage()),
+          GoRoute(path: '/assistant', builder: (_, _) => const AssistantPage()),
+          GoRoute(path: '/admin', builder: (_, s) => AdminPage(section: s.uri.queryParameters['section'])),
+          GoRoute(path: '/admin/users/:id', builder: (_, s) => AdminUserPage(id: s.pathParameters['id']!)),
+          GoRoute(path: '/admin/businesses/:id', builder: (_, s) => AdminBusinessPage(id: s.pathParameters['id']!)),
         ],
       ),
     ],
