@@ -27,13 +27,17 @@ class BillingPage extends ConsumerWidget {
   Future<void> _upload(BuildContext context, WidgetRef ref, Payment payment) => attempt(context, () async {
     final file = await ref.read(proofPickerProvider)();
     if (file == null) return;
-    if (file.bytes.length > _maxProofBytes) throw const ApiException('Choose a file of up to 5 MB.');
+    if (file.bytes.length > _maxProofBytes) {
+      throw const ApiException('Choose a file of up to 5 MB.');
+    }
     await ref.read(apiClientProvider).post('/business/billing/payments/${payment.id}/proof', {
       'fileName': file.name,
       'contentBase64': base64Encode(file.bytes),
     });
     ref.invalidate(billingProvider);
-    if (context.mounted) showMessage(context, 'Proof sent. An administrator will check the payment.');
+    if (context.mounted) {
+      showMessage(context, 'Proof sent. An administrator will check the payment.');
+    }
   });
 
   @override
@@ -107,7 +111,9 @@ class BillingPage extends ConsumerWidget {
                         icon: const Icon(Icons.copy, size: 16),
                         onPressed: () async {
                           await Clipboard.setData(ClipboardData(text: value!));
-                          if (context.mounted) showMessage(context, '$label copied');
+                          if (context.mounted) {
+                            showMessage(context, '$label copied');
+                          }
                         },
                       ),
                     ],

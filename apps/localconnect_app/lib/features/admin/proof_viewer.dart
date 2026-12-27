@@ -27,7 +27,9 @@ Future<void> showProof(BuildContext context, WidgetRef ref, Payment payment) => 
       await XFile.fromData(bytes, mimeType: 'application/pdf', name: name).saveTo(name);
     } else {
       final target = await getSaveLocation(suggestedName: name);
-      if (target != null) await XFile.fromData(bytes, mimeType: 'application/pdf').saveTo(target.path);
+      if (target != null) {
+        await XFile.fromData(bytes, mimeType: 'application/pdf').saveTo(target.path);
+      }
     }
     return;
   }

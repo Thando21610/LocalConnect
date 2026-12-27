@@ -164,7 +164,9 @@ class _CategoriesSectionState extends ConsumerState<_CategoriesSection> {
         onRetry: () => reloadAdmin(ref),
         data: (all) {
           final items = all.where((c) => c.name.toLowerCase().contains(_query.toLowerCase())).toList();
-          if (items.isEmpty) return const EmptyState(icon: Icons.category_outlined, title: 'No categories');
+          if (items.isEmpty) {
+            return const EmptyState(icon: Icons.category_outlined, title: 'No categories');
+          }
           return Column(
             children: [
               for (final c in items)

@@ -11,7 +11,9 @@ class LocationService {
     const manual = ' Search by town or area instead.';
     try {
       var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
       if (permission == LocationPermission.deniedForever) {
         throw const ApiException('Location is blocked for LocalConnect. Allow it in your browser or device settings.$manual');
       }

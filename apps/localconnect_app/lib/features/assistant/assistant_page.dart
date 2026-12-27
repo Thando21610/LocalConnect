@@ -37,7 +37,9 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
           fields: const [FieldSpec('question', 'What do you need?', required: true, lines: 3)],
           onSubmit: (v) async {
             final data = await ref.read(apiClientProvider).post('/assistant/recommend', v);
-            if (mounted) setState(() => _answer = AssistantAnswer.fromJson(data as Json));
+            if (mounted) {
+              setState(() => _answer = AssistantAnswer.fromJson(data as Json));
+            }
           },
         ),
         if (answer != null) ...[

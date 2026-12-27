@@ -29,7 +29,9 @@ Future<String> _ownerId(WidgetRef ref, String email) async {
 /// Moderation actions valid for the listing's current state.
 List<Widget> _moderation(BuildContext context, WidgetRef ref, Business b) {
   final base = '/admin/businesses/${b.id}';
-  if (b.isArchived) return [adminAction(context, ref, 'Restore', '$base/restore')];
+  if (b.isArchived) {
+    return [adminAction(context, ref, 'Restore', '$base/restore')];
+  }
   return [
     if (b.status == 'Pending' || b.status == 'Rejected') adminAction(context, ref, 'Verify', '$base/verify'),
     if (b.status == 'Pending') reasonAction(context, ref, 'Reject', '$base/reject'),

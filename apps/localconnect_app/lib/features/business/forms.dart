@@ -70,6 +70,8 @@ List<FieldSpec> itemFields(Item? item) => [
 Map<String, dynamic> itemBody(Map<String, String> v) {
   final price = v['price']!.trim().replaceAll(',', '.');
   final parsed = double.tryParse(price);
-  if (price.isNotEmpty && parsed == null) throw const ApiException('Enter the price as a number.');
+  if (price.isNotEmpty && parsed == null) {
+    throw const ApiException('Enter the price as a number.');
+  }
   return {...v, 'price': parsed, 'isActive': v['isActive'] == 'true'};
 }
