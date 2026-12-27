@@ -48,7 +48,9 @@ class CataloguePage extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
     await attempt(context, () async {
       await ref.read(apiClientProvider).delete('/business/items/${item.id}');
       ref.invalidate(itemsProvider);
@@ -68,7 +70,7 @@ class CataloguePage extends ConsumerWidget {
           value: ref.watch(itemsProvider),
           onRetry: () => ref.invalidate(itemsProvider),
           data: (items) => items.isEmpty
-              ? const EmptyState(icon: Icons.inventory_2_outlined, title: 'Nothing listed yet', message: 'Add what you sell so customers can find it.')
+              ? const EmptyState(icon: Icons.inventory_2_outlined, title: 'Nothing listed yet', message: 'Add what you sell so customers can find you.')
               : Column(
                   children: [
                     for (final item in items)
