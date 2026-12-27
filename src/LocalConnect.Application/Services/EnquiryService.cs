@@ -73,6 +73,15 @@ public sealed class EnquiryService(IAppDbContext db, TimeProvider clock)
             Body = request.Body.Trim(),
             CreatedAt = Now,
         });
+        db.AuditEvents.Add(new AuditEvent
+        {
+            ActorId = adminId,
+            Action = "enquiry.admin_reply",
+            TargetType = "Enquiry",
+            TargetId = enquiry.Id.ToString(),
+            Detail = "Administrator replied to the enquiry conversation.",
+            CreatedAt = Now,
+        });
         enquiry.UpdatedAt = Now;
         await db.SaveChangesAsync(ct);
         return await AdminDetailAsync(enquiryId, ct);
