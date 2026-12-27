@@ -16,9 +16,9 @@ class LocalConnectApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShadApp.router(
+    return shad.ShadApp.router(
       title: 'LocalConnect',
-      themeMode: shad.ThemeMode.system,
+      themeMode: ThemeMode.system,
       theme: LocalConnectTheme.light,
       darkTheme: LocalConnectTheme.dark,
       routerConfig: _router,
