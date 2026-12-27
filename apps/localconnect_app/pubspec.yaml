@@ -4,13 +4,18 @@ publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ">=3.10.0 <4.0.0"
+  sdk: ">=3.11.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_riverpod: ^3.0.3
   material_ui: ^1.14.0
+  flutter_riverpod: ^3.0.3
+  kite_ui:
+    git:
+      url: https://github.com/ColorlibHQ/kite-flutter-admin-dashboard.git
+      ref: a208119a4fb2adfcf8b3d243c5bd2bc56b09e1e4
+      path: packages/kite_ui
   go_router: ^17.0.1
   dio: ^5.8.0+1
   flutter_secure_storage: ^10.0.0

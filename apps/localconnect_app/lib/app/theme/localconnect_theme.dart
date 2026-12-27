@@ -1,50 +1,34 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kite_ui/shadcn.dart';
 
+/// LocalConnect's brand adaptation of the MIT-licensed Kite design system.
 abstract final class LocalConnectTheme {
-  static const _seed = Color(0xFF126B57);
+  static const _green = Color(0xFF126B57);
 
-  static ThemeData get light => _build(Brightness.light);
-  static ThemeData get dark => _build(Brightness.dark);
+  static final ShadThemeData shadLight = ShadThemeData(
+    brightness: Brightness.light,
+    colorScheme: const ShadSlateColorScheme.light().copyWith(
+      primary: _green,
+      primaryForeground: Colors.white,
+      ring: _green,
+    ),
+  );
 
-  static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: brightness,
-    );
+  static final ShadThemeData shadDark = ShadThemeData(
+    brightness: Brightness.dark,
+    colorScheme: const ShadSlateColorScheme.dark().copyWith(
+      primary: const Color(0xFF55C7A3),
+      primaryForeground: const Color(0xFF06251D),
+      ring: const Color(0xFF55C7A3),
+    ),
+  );
+
+  static ThemeData material(Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(seedColor: _green, brightness: brightness);
     return ThemeData(
-      useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
-      appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
-        centerTitle: false,
-        elevation: 0,
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: .55),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.primary, width: 1.5),
-        ),
-      ),
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+      cardTheme: const CardThemeData(margin: EdgeInsets.symmetric(vertical: 6)),
     );
   }
 }

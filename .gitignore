@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+.env
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vs/
