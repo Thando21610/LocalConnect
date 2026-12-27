@@ -148,6 +148,10 @@ public static class Endpoints
             Results.Ok(await s.BusinessesAsync(status, page, pageSize, ct)));
         admin.MapGet("/enquiries", async (EnquiryStatus? status, int? page, int? pageSize, AdminService s, CancellationToken ct) =>
             Results.Ok(await s.EnquiriesAsync(status, page, pageSize, ct)));
+        admin.MapGet("/enquiries/{id:guid}", async (Guid id, EnquiryService s, CancellationToken ct) =>
+            Results.Ok(await s.AdminDetailAsync(id, ct)));
+        admin.MapPost("/enquiries/{id:guid}/messages", async (Guid id, MessageRequest r, ClaimsPrincipal u, EnquiryService s, CancellationToken ct) =>
+            Results.Ok(await s.AdminReplyAsync(u.Id(), id, r, ct)));
         foreach (var action in new[] { "verify", "reject", "suspend", "reactivate" })
         {
             admin.MapPost($"/businesses/{{id:guid}}/{action}", async (Guid id, ModerationRequest r, ClaimsPrincipal u, AdminService s, CancellationToken ct) =>
