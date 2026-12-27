@@ -17,7 +17,33 @@ LocalConnect helps people discover local businesses, services and opportunities.
 - Railway for API/database hosting and deployed Flutter Web
 
 ## Repository status
-The repository is progressing from foundation into feature implementation. The Kite UI package is now pinned to a reviewed MIT-licensed upstream commit and adapted to LocalConnect's green brand palette. Authentication, marketplace, BizAssist and administration workflows are still under implementation; the app must not be described as beta-ready until the deployed database-backed acceptance journeys pass.
+Implemented against the API and PostgreSQL: registration, sign-in and rotating refresh tokens; customer and business profiles; verified listings with search, category and town filters; saved businesses; enquiries and replies; quotations with accept/decline; the BizAssist dashboard and catalogue; admin verification, moderation and audit history.
+
+Not implemented yet: invoices, payments, subscriptions and AI features.
+
+## Run and test
+```bash
+# API tests (needs Docker for a throwaway PostgreSQL)
+dotnet test --solution LocalConnect.slnx -c Release
+
+# Flutter checks
+cd apps/localconnect_app && flutter analyze && flutter test
+
+# Browser journey against a running web app and API (creates and then suspends test accounts)
+uv run --with playwright==1.57.0 playwright install --with-deps chromium
+WEB_URL=... ADMIN_EMAIL=... ADMIN_PASSWORD=... uv run tests/e2e/journey.py
+```
+CI builds the solution but does not run the .NET tests yet; add `dotnet test --solution LocalConnect.slnx` to the workflow.
+
+## Configuration (API)
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection |
+| `Jwt__Key` | Token signing key, at least 32 characters |
+| `Cors__AllowedOrigins__0` | Web app origin |
+| `Admin__Email`, `Admin__Password` | Create the first administrator; used only while none exists |
+
+Run `dotnet LocalConnect.Api.dll --migrate` before each release. `/health/ready` returns 503 while migrations are pending. The web app takes the API address at build time through `API_BASE_URL`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the product and release blueprint and [docs/FLUTTER_FOUNDATION_INTEGRATION.md](docs/FLUTTER_FOUNDATION_INTEGRATION.md) for the theme and foundation decisions.
 
