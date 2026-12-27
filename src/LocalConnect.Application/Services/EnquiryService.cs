@@ -45,6 +45,39 @@ public sealed class EnquiryService(IAppDbContext db, TimeProvider clock)
     public Task<IReadOnlyList<EnquirySummaryDto>> ForBusinessAsync(Guid ownerId, EnquiryStatus? status, CancellationToken ct) =>
         SummariesAsync(db.Enquiries.Where(e => e.Business!.OwnerId == ownerId && (status == null || e.Status == status)), ct);
 
+    public async Task<EnquiryDetailDto> AdminDetailAsync(Guid enquiryId, CancellationToken ct)
+    {
+        var enquiry = await db.Enquiries.Include(e => e.Business).Include(e => e.Customer)
+            .SingleOrDefaultAsync(e => e.Id == enquiryId, ct) ?? throw AppException.NotFound("Enquiry");
+        var messages = await (
+            from m in db.EnquiryMessages
+            join u in db.Users on m.SenderId equals u.Id
+            where m.EnquiryId == enquiryId
+            orderby m.CreatedAt
+            select new MessageDto(m.Id, m.SenderId, u.DisplayName, m.Body, m.CreatedAt)).ToListAsync(ct);
+        var itemName = enquiry.ItemId is null ? null
+            : await db.CatalogueItems.Where(i => i.Id == enquiry.ItemId).Select(i => i.Name).SingleOrDefaultAsync(ct);
+        var quotes = await QuotesAsync(db.Quotes.Where(q => q.EnquiryId == enquiryId), ct);
+        return new EnquiryDetailDto(Summary(enquiry), itemName, messages, quotes);
+    }
+
+    public async Task<EnquiryDetailDto> AdminReplyAsync(Guid adminId, Guid enquiryId, MessageRequest request, CancellationToken ct)
+    {
+        new Validator().Text(request.Body, "body", 1, 4000).ThrowIfInvalid();
+        var enquiry = await db.Enquiries.SingleOrDefaultAsync(e => e.Id == enquiryId, ct)
+            ?? throw AppException.NotFound("Enquiry");
+        db.EnquiryMessages.Add(new EnquiryMessage
+        {
+            EnquiryId = enquiry.Id,
+            SenderId = adminId,
+            Body = request.Body.Trim(),
+            CreatedAt = Now,
+        });
+        enquiry.UpdatedAt = Now;
+        await db.SaveChangesAsync(ct);
+        return await AdminDetailAsync(enquiryId, ct);
+    }
+
     public async Task<EnquiryDetailDto> DetailAsync(Guid userId, Guid enquiryId, CancellationToken ct)
     {
         var enquiry = await ParticipantAsync(userId, enquiryId, ct);
