@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
 import '../features/discovery/presentation/home_page.dart';
 import 'theme/localconnect_theme.dart';
