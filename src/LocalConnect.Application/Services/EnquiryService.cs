@@ -17,7 +17,7 @@ public sealed class EnquiryService(IAppDbContext db, TimeProvider clock)
     {
         new Validator().Text(request.Subject, "subject", 3, 150).Text(request.Message, "message", 5, 4000).ThrowIfInvalid();
 
-        var business = await db.Businesses.SingleOrDefaultAsync(b => b.Id == request.BusinessId && b.Status == BusinessStatus.Verified, ct)
+        var business = await db.Businesses.Listed().SingleOrDefaultAsync(b => b.Id == request.BusinessId, ct)
             ?? throw AppException.NotFound("Business");
         if (request.ItemId is { } itemId
             && !await db.CatalogueItems.AnyAsync(i => i.Id == itemId && i.BusinessId == business.Id && i.IsActive && !i.IsArchived, ct))
@@ -82,6 +82,26 @@ public sealed class EnquiryService(IAppDbContext db, TimeProvider clock)
             Detail = "Administrator replied to the enquiry conversation.",
             CreatedAt = Now,
         });
+        enquiry.UpdatedAt = Now;
+        await db.SaveChangesAsync(ct);
+        return await AdminDetailAsync(enquiryId, ct);
+    }
+
+    public async Task<EnquiryDetailDto> AdminSetStatusAsync(Guid adminId, Guid enquiryId, EnquiryStatus status, CancellationToken ct)
+    {
+        new Validator().Check(Enum.IsDefined(status), "status", "Unknown status.").ThrowIfInvalid();
+        var enquiry = await db.Enquiries.SingleOrDefaultAsync(e => e.Id == enquiryId, ct)
+            ?? throw AppException.NotFound("Enquiry");
+        db.AuditEvents.Add(new AuditEvent
+        {
+            ActorId = adminId,
+            Action = "enquiry.status",
+            TargetType = "Enquiry",
+            TargetId = enquiry.Id.ToString(),
+            Detail = $"{enquiry.Status} -> {status}",
+            CreatedAt = Now,
+        });
+        enquiry.Status = status;
         enquiry.UpdatedAt = Now;
         await db.SaveChangesAsync(ct);
         return await AdminDetailAsync(enquiryId, ct);
@@ -239,7 +259,7 @@ public sealed class EnquiryService(IAppDbContext db, TimeProvider clock)
     {
         if (enquiry.Status == EnquiryStatus.Closed)
             throw AppException.Conflict("This enquiry is closed.");
-        if (await db.Businesses.AnyAsync(b => b.OwnerId == ownerId && b.Status == BusinessStatus.Suspended, ct))
+        if (await db.Businesses.AnyAsync(b => b.OwnerId == ownerId && (b.Status == BusinessStatus.Suspended || b.ArchivedAt != null), ct))
             throw AppException.Forbidden("Your business is suspended.");
     }
 

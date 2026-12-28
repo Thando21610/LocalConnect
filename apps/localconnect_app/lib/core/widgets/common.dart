@@ -9,6 +9,9 @@ final _money = NumberFormat.currency(symbol: 'R ', decimalDigits: 2);
 final _dates = DateFormat('d MMM y');
 final _times = DateFormat('d MMM, HH:mm');
 
+/// What may be shown to a user. Anything that is not an API message stays out of the UI.
+String errorText(Object error) => error is ApiException ? '$error' : 'Something went wrong. Please try again.';
+
 String money(double value) => _money.format(value);
 String date(DateTime value) => _dates.format(value);
 String dateTime(DateTime value) => _times.format(value);
@@ -72,7 +75,7 @@ class AsyncView<T> extends StatelessWidget {
       error: (error, _) => EmptyState(
         icon: Icons.cloud_off_outlined,
         title: 'Could not load this',
-        message: '$error',
+        message: errorText(error),
         action: FilledButton(onPressed: onRetry, child: const Text('Try again')),
       ),
     );
@@ -110,14 +113,18 @@ class StatusBadge extends StatelessWidget {
 
   final String status;
 
-  static const _labels = {'InProgress': 'In progress'};
+  static const _labels = {
+    'InProgress': 'In progress',
+    'AwaitingProof': 'Awaiting proof',
+    'PendingReview': 'Pending review',
+  };
 
   @override
   Widget build(BuildContext context) {
     final tone = switch (status) {
-      'Verified' || 'Accepted' || 'Resolved' => KiteTone.success,
-      'Pending' || 'Draft' || 'New' || 'Open' => KiteTone.warning,
-      'Rejected' || 'Suspended' || 'Declined' || 'Expired' => KiteTone.danger,
+      'Verified' || 'Accepted' || 'Resolved' || 'Approved' || 'Active' => KiteTone.success,
+      'Pending' || 'Draft' || 'New' || 'Open' || 'AwaitingProof' || 'PendingReview' => KiteTone.warning,
+      'Rejected' || 'Suspended' || 'Declined' || 'Expired' || 'Deleted' || 'Archived' => KiteTone.danger,
       'Sent' || 'Quoted' || 'InProgress' => KiteTone.info,
       _ => KiteTone.neutral,
     };
@@ -134,9 +141,47 @@ Future<bool> attempt(BuildContext context, Future<void> Function() action, {Stri
     await action();
     if (success != null && context.mounted) showMessage(context, success);
     return true;
-  } on ApiException catch (error) {
-    if (context.mounted) showMessage(context, '$error');
+  } catch (error) {
+    if (context.mounted) showMessage(context, errorText(error));
     return false;
+  }
+}
+
+/// Asks before a consequential action.
+Future<bool> confirmAction(BuildContext context, {required String title, required String message, required String confirm}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(confirm)),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
+/// Previous and next controls; hidden when everything fits on one page.
+class Pager extends StatelessWidget {
+  const Pager({super.key, required this.page, required this.hasMore, required this.onPage});
+
+  final int page;
+  final bool hasMore;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (page == 1 && !hasMore) return const SizedBox.shrink();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        TextButton(onPressed: page > 1 ? () => onPage(page - 1) : null, child: const Text('Previous')),
+        Text('Page $page'),
+        TextButton(onPressed: hasMore ? () => onPage(page + 1) : null, child: const Text('Next')),
+      ],
+    );
   }
 }
 

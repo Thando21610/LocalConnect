@@ -25,7 +25,8 @@ class User {
         displayName = j['displayName'] as String,
         phone = j['phone'] as String?,
         role = Role.parse(j['role'] as String),
-        isSuspended = j['isSuspended'] as bool;
+        isSuspended = j['isSuspended'] as bool,
+        isDeleted = j['isDeleted'] as bool? ?? false;
 
   final String id;
   final String email;
@@ -33,17 +34,22 @@ class User {
   final String? phone;
   final Role role;
   final bool isSuspended;
+  final bool isDeleted;
 }
 
 class Category {
   Category.fromJson(Json j)
       : id = j['id'] as int,
         name = j['name'] as String,
-        isActive = j['isActive'] as bool;
+        isActive = j['isActive'] as bool,
+        businessCount = j['businessCount'] as int?;
 
   final int id;
   final String name;
   final bool isActive;
+
+  /// Only sent to administrators.
+  final int? businessCount;
 }
 
 class Business {
@@ -60,7 +66,12 @@ class Business {
         website = j['website'] as String?,
         openingHours = j['openingHours'] as String?,
         status = j['status'] as String,
-        statusReason = j['statusReason'] as String?;
+        statusReason = j['statusReason'] as String?,
+        latitude = (j['latitude'] as num?)?.toDouble(),
+        longitude = (j['longitude'] as num?)?.toDouble(),
+        isArchived = j['isArchived'] as bool? ?? false,
+        featured = j['featured'] as bool? ?? false,
+        distanceKm = (j['distanceKm'] as num?)?.toDouble();
 
   final String id;
   final int categoryId;
@@ -75,6 +86,13 @@ class Business {
   final String? openingHours;
   final String status;
   final String? statusReason;
+  final double? latitude;
+  final double? longitude;
+  final bool isArchived;
+  final bool featured;
+
+  /// Only set on nearby results.
+  final double? distanceKm;
 }
 
 class Paged<T> {
@@ -271,4 +289,142 @@ class AuditEntry {
   final String action;
   final String? detail;
   final DateTime createdAt;
+}
+
+class AdminUserDetail {
+  AdminUserDetail.fromJson(Json j)
+      : user = User.fromJson(j['user'] as Json),
+        businessId = j['businessId'] as String?,
+        businessName = j['businessName'] as String?,
+        enquiries = j['enquiries'] as int,
+        quotes = j['quotes'] as int;
+
+  final User user;
+  final String? businessId;
+  final String? businessName;
+  final int enquiries;
+  final int quotes;
+}
+
+class AdminBusinessDetail {
+  AdminBusinessDetail.fromJson(Json j)
+      : business = Business.fromJson(j['business'] as Json),
+        owner = User.fromJson(j['owner'] as Json),
+        items = _list(j['items'], Item.fromJson),
+        enquiries = j['enquiries'] as int,
+        quotes = j['quotes'] as int;
+
+  final Business business;
+  final User owner;
+  final List<Item> items;
+  final int enquiries;
+  final int quotes;
+}
+
+class Plan {
+  Plan.fromJson(Json j)
+      : id = j['id'] as int,
+        name = j['name'] as String,
+        description = j['description'] as String?,
+        priceZar = _num(j['priceZar']),
+        periodDays = j['periodDays'] as int,
+        maxCatalogueItems = j['maxCatalogueItems'] as int?,
+        featured = j['featured'] as bool,
+        isActive = j['isActive'] as bool;
+
+  final int id;
+  final String name;
+  final String? description;
+  final double priceZar;
+  final int periodDays;
+  final int? maxCatalogueItems;
+  final bool featured;
+  final bool isActive;
+}
+
+class BillingSettings {
+  BillingSettings.fromJson(Json j)
+      : configured = j['configured'] as bool,
+        accountName = j['accountName'] as String?,
+        bankName = j['bankName'] as String?,
+        accountNumber = j['accountNumber'] as String?,
+        branchCode = j['branchCode'] as String?,
+        instructions = j['instructions'] as String?,
+        freeItemLimit = j['freeItemLimit'] as int?;
+
+  final bool configured;
+  final String? accountName;
+  final String? bankName;
+  final String? accountNumber;
+  final String? branchCode;
+  final String? instructions;
+  final int? freeItemLimit;
+}
+
+class Payment {
+  Payment.fromJson(Json j)
+      : id = j['id'] as String,
+        businessName = j['businessName'] as String,
+        reference = j['reference'] as String,
+        planName = j['planName'] as String,
+        amountZar = _num(j['amountZar']),
+        periodDays = j['periodDays'] as int,
+        status = j['status'] as String,
+        proofFileName = j['proofFileName'] as String?,
+        createdAt = _date(j['createdAt']),
+        reviewNote = j['reviewNote'] as String?;
+
+  final String id;
+  final String businessName;
+  final String reference;
+  final String planName;
+  final double amountZar;
+  final int periodDays;
+  final String status;
+  final String? proofFileName;
+  final DateTime createdAt;
+  final String? reviewNote;
+}
+
+class Subscription {
+  Subscription.fromJson(Json j)
+      : planName = j['planName'] as String,
+        startsAt = _date(j['startsAt']),
+        endsAt = _date(j['endsAt']),
+        active = j['active'] as bool;
+
+  final String planName;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final bool active;
+}
+
+class BillingOverview {
+  BillingOverview.fromJson(Json j)
+      : settings = BillingSettings.fromJson(j['settings'] as Json),
+        plans = _list(j['plans'], Plan.fromJson),
+        maxCatalogueItems = (j['entitlements'] as Json)['maxCatalogueItems'] as int?,
+        catalogueItems = (j['entitlements'] as Json)['catalogueItems'] as int,
+        featured = (j['entitlements'] as Json)['featured'] as bool,
+        subscriptions = _list(j['subscriptions'], Subscription.fromJson),
+        payments = _list(j['payments'], Payment.fromJson);
+
+  final BillingSettings settings;
+  final List<Plan> plans;
+  final int? maxCatalogueItems;
+  final int catalogueItems;
+  final bool featured;
+  final List<Subscription> subscriptions;
+  final List<Payment> payments;
+}
+
+class AssistantAnswer {
+  AssistantAnswer.fromJson(Json j)
+      : usedAi = j['usedAi'] as bool,
+        message = j['message'] as String,
+        businesses = _list(j['businesses'], Business.fromJson);
+
+  final bool usedAi;
+  final String message;
+  final List<Business> businesses;
 }

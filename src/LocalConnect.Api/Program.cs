@@ -4,6 +4,7 @@ using LocalConnect.Api;
 using LocalConnect.Application.Abstractions;
 using LocalConnect.Application.Services;
 using LocalConnect.Domain;
+using LocalConnect.Infrastructure.Ai;
 using LocalConnect.Infrastructure.Persistence;
 using LocalConnect.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -57,6 +58,19 @@ builder.Services.AddScoped<DirectoryService>();
 builder.Services.AddScoped<BusinessService>();
 builder.Services.AddScoped<EnquiryService>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<BillingService>();
+builder.Services.AddScoped<AssistantService>();
+builder.Services.AddSingleton(new GroqOptions
+{
+    Enabled = string.Equals(config["AI_ENABLED"], "true", StringComparison.OrdinalIgnoreCase),
+    ApiKey = config["GROQ_API_KEY"],
+    Model = config["GROQ_MODEL"],
+});
+builder.Services.AddHttpClient<IRecommender, GroqRecommender>(client =>
+{
+    client.BaseAddress = new Uri("https://api.groq.com/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -78,14 +92,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         NameClaimType = "sub",
         RoleClaimType = "role",
     };
-    // Suspension takes effect immediately rather than when the access token expires.
+    // Suspension and role changes take effect immediately rather than when the access token expires.
     options.Events = new JwtBearerEvents
     {
         OnTokenValidated = async context =>
         {
             var db = context.HttpContext.RequestServices.GetRequiredService<LocalConnectDbContext>();
             if (!Guid.TryParse(context.Principal?.FindFirst("sub")?.Value, out var id)
-                || !await db.Users.AnyAsync(u => u.Id == id && !u.IsSuspended, context.HttpContext.RequestAborted))
+                || !Enum.TryParse<UserRole>(context.Principal.FindFirst("role")?.Value, out var role)
+                || !await db.Users.AnyAsync(u => u.Id == id && u.Role == role && !u.IsSuspended, context.HttpContext.RequestAborted))
                 context.Fail("Account is not active.");
         },
     };
@@ -100,6 +115,8 @@ static string ClientKey(HttpContext c) =>
     c.Request.Headers["X-Real-IP"].FirstOrDefault() ?? c.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 var authPerMinute = config.GetValue("RateLimits:AuthPerMinute", 20);
 var requestsPerMinute = config.GetValue("RateLimits:RequestsPerMinute", 300);
+var assistantPerMinute = config.GetValue("RateLimits:AssistantPerMinute", 6);
+var assistantPerDay = config.GetValue("RateLimits:AssistantPerDay", 500);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -112,6 +129,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(Policies.AuthRateLimit, c => RateLimitPartition.GetFixedWindowLimiter(
         ClientKey(c),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = authPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(Policies.AssistantRateLimit, c => RateLimitPartition.GetFixedWindowLimiter(
+        ClientKey(c),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = assistantPerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddCors(options =>
@@ -139,6 +159,8 @@ if (migrateOnly)
         app.Logger.LogInformation("Created the first administrator account.");
     return;
 }
+
+var assistantBudget = new FixedWindowRateLimiter(new FixedWindowRateLimiterOptions { PermitLimit = assistantPerDay, Window = TimeSpan.FromDays(1) });
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -168,7 +190,7 @@ app.MapGet("/health/ready", async (LocalConnectDbContext db, CancellationToken c
 });
 
 app.MapGet("/", () => Results.Ok(new { name = "LocalConnect API", version = "v1" }));
-app.MapLocalConnectApi();
+app.MapLocalConnectApi(assistantBudget);
 
 app.Run();
 

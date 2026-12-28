@@ -23,6 +23,8 @@ public sealed class User
     public bool IsSuspended { get; set; }
     public int FailedSignIns { get; set; }
     public DateTime? LockedUntil { get; set; }
+    /// <summary>Soft delete. A deleted account is also suspended and keeps its history.</summary>
+    public DateTime? DeletedAt { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -60,6 +62,10 @@ public sealed class Business
     public string? Email { get; set; }
     public string? Website { get; set; }
     public string? OpeningHours { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    /// <summary>Soft delete. Enquiries and quotations keep pointing at the listing.</summary>
+    public DateTime? ArchivedAt { get; set; }
     public BusinessStatus Status { get; set; }
     public string? StatusReason { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -181,4 +187,81 @@ public sealed class AuditEvent
     public required string TargetId { get; set; }
     public string? Detail { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public enum PaymentStatus { AwaitingProof, PendingReview, Approved, Rejected, Cancelled }
+
+/// <summary>Created by an administrator; no plan or price is seeded.</summary>
+public sealed class SubscriptionPlan
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public decimal PriceZar { get; set; }
+    public int PeriodDays { get; set; }
+    /// <summary>Catalogue items allowed; null means unlimited.</summary>
+    public int? MaxCatalogueItems { get; set; }
+    public bool Featured { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Single row of administrator-entered EFT details. Empty until configured.</summary>
+public sealed class BillingSettings
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+    public string? AccountName { get; set; }
+    public string? BankName { get; set; }
+    public string? AccountNumber { get; set; }
+    public string? BranchCode { get; set; }
+    public string? Instructions { get; set; }
+    /// <summary>Catalogue items a business without a paid plan may list; null means unlimited.</summary>
+    public int? FreeItemLimit { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public bool IsConfigured => AccountName is not null && BankName is not null && AccountNumber is not null && BranchCode is not null;
+}
+
+/// <summary>One manual EFT. Plan terms are copied so later plan edits do not change what was bought.</summary>
+public sealed class Payment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid BusinessId { get; set; }
+    public int PlanId { get; set; }
+    public required string Reference { get; set; }
+    public required string PlanName { get; set; }
+    public decimal AmountZar { get; set; }
+    public int PeriodDays { get; set; }
+    public int? MaxCatalogueItems { get; set; }
+    public bool Featured { get; set; }
+    public PaymentStatus Status { get; set; }
+    public string? ProofFileName { get; set; }
+    public string? ProofContentType { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public string? ReviewNote { get; set; }
+}
+
+/// <summary>Kept apart from <see cref="Payment"/> so listings never load file contents.</summary>
+public sealed class PaymentProof
+{
+    public Guid PaymentId { get; set; }
+    public required byte[] Content { get; set; }
+}
+
+/// <summary>Entitlement created only when an administrator confirms a payment.</summary>
+public sealed class Subscription
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid BusinessId { get; set; }
+    public int PlanId { get; set; }
+    public Guid PaymentId { get; set; }
+    public required string PlanName { get; set; }
+    public int? MaxCatalogueItems { get; set; }
+    public bool Featured { get; set; }
+    public DateTime StartsAt { get; set; }
+    public DateTime EndsAt { get; set; }
 }

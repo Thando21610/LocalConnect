@@ -8,6 +8,7 @@ using LocalConnect.Application.Services;
 using LocalConnect.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
@@ -24,6 +25,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string Password = "Correct-horse-1";
 
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+
+    /// <summary>Real time plus an offset, so expiry can be tested.</summary>
+    public OffsetClock Clock { get; } = new();
+
+    public async Task<HttpClient> SignInAsync(string email)
+    {
+        var client = CreateClient();
+        client.Authorize(await client.PostOk<AuthResponse>("/api/v1/auth/login", new LoginRequest(email, Password)));
+        return client;
+    }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -46,6 +57,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        // Never call a real AI provider, whatever the environment holds.
+        builder.UseSetting("AI_ENABLED", "false");
         builder.UseSetting("ConnectionStrings:LocalConnect", _database.GetConnectionString());
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789");
         builder.UseSetting("RateLimits:AuthPerMinute", "100000");
@@ -68,6 +82,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         client.Authorize(await client.PostOk<AuthResponse>("/api/v1/auth/login", new LoginRequest(AdminEmail, Password)));
         return client;
     }
+}
+
+public sealed class OffsetClock : TimeProvider
+{
+    private TimeSpan _offset;
+
+    public void Advance(TimeSpan by) => _offset += by;
+
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + _offset;
 }
 
 public static class HttpExtensions

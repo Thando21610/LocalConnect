@@ -8,9 +8,25 @@ import '../auth/session.dart';
 String _prefix(Ref ref) =>
     ref.watch(sessionProvider.select((s) => s.user?.role)) == Role.businessOwner ? '/business' : '';
 
+/// The status chip selected in the inbox; null shows everything.
+class InboxFilter extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(userIdProvider);
+    return null;
+  }
+
+  void select(String? status) => state = status;
+}
+
+final inboxFilterProvider = NotifierProvider<InboxFilter, String?>(InboxFilter.new);
+
 final inboxProvider = FutureProvider.autoDispose<List<EnquirySummary>>((ref) {
   ref.watch(userIdProvider);
-  return ref.watch(apiClientProvider).many('${_prefix(ref)}/enquiries', EnquirySummary.fromJson);
+  final prefix = _prefix(ref);
+  // The business endpoint filters on the server; a customer's short list is filtered on screen.
+  final status = prefix.isEmpty ? null : ref.watch(inboxFilterProvider);
+  return ref.watch(apiClientProvider).many('$prefix/enquiries', EnquirySummary.fromJson, query: {'status': ?status});
 });
 
 final quotesProvider = FutureProvider.autoDispose<List<Quote>>((ref) {

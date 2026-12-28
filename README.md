@@ -17,23 +17,17 @@ LocalConnect helps people discover local businesses, services and opportunities.
 - Railway for API/database hosting and deployed Flutter Web
 
 ## Repository status
-Implemented against the API and PostgreSQL: registration, sign-in and rotating refresh tokens; customer and business profiles; verified listings with search, category and town filters; saved businesses; enquiries and replies; quotations with accept/decline; the BizAssist dashboard and catalogue; admin verification, moderation and audit history.
+Implemented against the API and PostgreSQL: registration, sign-in and rotating refresh tokens; customer and business profiles; verified listings with search, category, town and nearby (live location) filters; saved businesses; enquiries and replies; quotations with accept/decline; the BizAssist dashboard and catalogue; administration of users, businesses, categories and catalogue items with audit history; manual EFT subscriptions; a directory-grounded assistant (Groq, with a keyword fallback).
 
-Not implemented yet: invoices, payments, subscriptions and AI features.
+Not implemented: invoices, automatic payment collection and address geocoding.
 
 ## Run and test
 ```bash
-# API tests (needs Docker for a throwaway PostgreSQL)
-dotnet test --solution LocalConnect.slnx -c Release
-
-# Flutter checks
+dotnet test --solution LocalConnect.slnx -c Release          # needs Docker
 cd apps/localconnect_app && flutter analyze && flutter test
-
-# Browser journey against a running web app and API (creates and then suspends test accounts)
-uv run --with playwright==1.57.0 playwright install --with-deps chromium
-WEB_URL=... ADMIN_EMAIL=... ADMIN_PASSWORD=... uv run tests/e2e/journey.py
+tests/e2e/run.sh                                             # browser journeys on a throwaway database
 ```
-CI builds the solution but does not run the .NET tests yet; add `dotnet test --solution LocalConnect.slnx` to the workflow.
+See [docs/TESTING.md](docs/TESTING.md) for prerequisites, location, EFT and AI setup, and the release procedure.
 
 ## Configuration (API)
 | Variable | Purpose |

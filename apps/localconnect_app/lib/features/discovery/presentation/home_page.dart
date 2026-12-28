@@ -2,27 +2,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/location.dart';
 import '../../../core/models.dart';
 import '../../../core/network/api_providers.dart';
 import '../../../core/widgets/common.dart';
 import '../../auth/session.dart';
 import 'business_card.dart';
 
-typedef Search = ({String q, String location, int? categoryId, int page});
+/// [near] is set only after the user taps "Near me".
+typedef Search = ({String q, String location, int? categoryId, int page, Position2D? near, int radiusKm});
 
-const _noSearch = (q: '', location: '', categoryId: null, page: 1);
+const Search _noSearch = (q: '', location: '', categoryId: null, page: 1, near: null, radiusKm: 25);
 
-final searchProvider = FutureProvider.autoDispose.family<Paged<Business>, Search>((ref, search) {
-  return ref.watch(apiClientProvider).one(
-    '/businesses',
-    (j) => Paged.fromJson(j, Business.fromJson),
-    query: {
-      if (search.q.isNotEmpty) 'q': search.q,
-      if (search.location.isNotEmpty) 'location': search.location,
-      'categoryId': ?search.categoryId,
-      'page': search.page,
-    },
-  );
+final searchProvider = FutureProvider.autoDispose.family<Paged<Business>, Search>((ref, search) async {
+  final api = ref.watch(apiClientProvider);
+  final filters = {
+    if (search.q.isNotEmpty) 'q': search.q,
+    if (search.location.isNotEmpty) 'location': search.location,
+    'categoryId': ?search.categoryId,
+    'page': search.page,
+  };
+  final near = search.near;
+  if (near == null) {
+    return api.one('/businesses', (j) => Paged.fromJson(j, Business.fromJson), query: filters);
+  }
+  // POSTed so the position never appears in a URL or a server's access log.
+  final data = await api.post('/businesses/nearby', {
+    ...filters,
+    'latitude': near.latitude,
+    'longitude': near.longitude,
+    'radiusKm': search.radiusKm,
+  });
+  return Paged.fromJson(data as Json, Business.fromJson);
 });
 
 class HomePage extends ConsumerStatefulWidget {
@@ -36,6 +47,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _query = TextEditingController();
   final _location = TextEditingController();
   Search _search = _noSearch;
+  bool _locating = false;
+  String? _locationError;
 
   @override
   void dispose() {
@@ -44,8 +57,32 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.dispose();
   }
 
-  void _apply({int? categoryId, int page = 1}) {
-    setState(() => _search = (q: _query.text.trim(), location: _location.text.trim(), categoryId: categoryId, page: page));
+  void _apply({int? categoryId, int page = 1, Position2D? near, int? radiusKm, bool stopNearby = false}) {
+    setState(
+      () => _search = (
+        q: _query.text.trim(),
+        location: _location.text.trim(),
+        categoryId: categoryId,
+        page: page,
+        near: stopNearby ? null : near ?? _search.near,
+        radiusKm: radiusKm ?? _search.radiusKm,
+      ),
+    );
+  }
+
+  Future<void> _nearMe() async {
+    setState(() {
+      _locating = true;
+      _locationError = null;
+    });
+    try {
+      final position = await ref.read(locationServiceProvider).current();
+      if (mounted) _apply(categoryId: _search.categoryId, near: position);
+    } catch (error) {
+      if (mounted) setState(() => _locationError = errorText(error));
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   @override
@@ -89,11 +126,52 @@ class _HomePageState extends ConsumerState<HomePage> {
                 Row(children: [Expanded(flex: 3, child: queryField), const SizedBox(width: 12), Expanded(flex: 2, child: locationField)])
               else ...[queryField, const SizedBox(height: 10), locationField],
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => _apply(categoryId: _search.categoryId),
-                icon: const Icon(Icons.search, size: 18),
-                label: const Text('Search'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _apply(categoryId: _search.categoryId),
+                    icon: const Icon(Icons.search, size: 18),
+                    label: const Text('Search'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _locating ? null : _nearMe,
+                    icon: const Icon(Icons.my_location, size: 18),
+                    label: Text(_locating ? 'Finding you' : 'Near me'),
+                  ),
+                  if (!signedOut)
+                    OutlinedButton.icon(
+                      onPressed: () => context.go('/assistant'),
+                      icon: const Icon(Icons.assistant_outlined, size: 18),
+                      label: const Text('Help me choose'),
+                    ),
+                ],
               ),
+              if (_locationError != null) ...[
+                const SizedBox(height: 8),
+                Semantics(liveRegion: true, child: Text(_locationError!, style: TextStyle(color: scheme.error))),
+              ],
+              if (_search.near != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final km in const [5, 10, 25, 50, 100])
+                      ChoiceChip(
+                        label: Text('$km km'),
+                        selected: _search.radiusKm == km,
+                        onSelected: (_) => _apply(categoryId: _search.categoryId, radiusKm: km),
+                      ),
+                    TextButton(
+                      onPressed: () => _apply(categoryId: _search.categoryId, stopNearby: true),
+                      child: const Text('Stop using my location'),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -114,7 +192,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           orElse: () => const SizedBox.shrink(),
         ),
         const SizedBox(height: 20),
-        Text('Verified businesses', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        Text(_search.near == null ? 'Verified businesses' : 'Nearest verified businesses', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         AsyncView(
           value: results,
@@ -124,6 +202,13 @@ class _HomePageState extends ConsumerState<HomePage> {
           },
           data: (page) {
             if (page.items.isEmpty) {
+              if (_search.near != null) {
+                return EmptyState(
+                  icon: Icons.location_off_outlined,
+                  title: 'No businesses within ${_search.radiusKm} km',
+                  message: 'Choose a wider distance, or search by town. Only businesses that have added a location appear here.',
+                );
+              }
               final filtered = _search != _noSearch;
               return EmptyState(
                 icon: Icons.store_mall_directory_outlined,
@@ -136,7 +221,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         onPressed: () {
                           _query.clear();
                           _location.clear();
-                          _apply();
+                          _apply(stopNearby: true);
                         },
                         child: const Text('Clear search'),
                       )
@@ -147,21 +232,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final business in page.items) BusinessCard(business),
-                if (page.page > 1 || page.hasMore)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      TextButton(
-                        onPressed: page.page > 1 ? () => _apply(categoryId: _search.categoryId, page: page.page - 1) : null,
-                        child: const Text('Previous'),
-                      ),
-                      Text('Page ${page.page}'),
-                      TextButton(
-                        onPressed: page.hasMore ? () => _apply(categoryId: _search.categoryId, page: page.page + 1) : null,
-                        child: const Text('Next'),
-                      ),
-                    ],
-                  ),
+                Pager(page: page.page, hasMore: page.hasMore, onPage: (p) => _apply(categoryId: _search.categoryId, page: p)),
               ],
             );
           },

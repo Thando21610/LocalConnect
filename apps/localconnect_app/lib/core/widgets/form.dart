@@ -32,11 +32,21 @@ class FieldSpec {
   final String? autofill;
 }
 
+/// A button inside a form that fills fields, such as with the device position.
+class FormFill {
+  const FormFill(this.label, this.icon, this.run);
+
+  final String label;
+  final IconData icon;
+  final Future<Map<String, String>> Function() run;
+}
+
 /// Validated form that submits to the API and shows the server's field errors.
 class ApiForm extends StatefulWidget {
-  const ApiForm({super.key, required this.fields, required this.submitLabel, required this.onSubmit});
+  const ApiForm({super.key, required this.fields, required this.submitLabel, required this.onSubmit, this.fills = const []});
 
   final List<FieldSpec> fields;
+  final List<FormFill> fills;
   final String submitLabel;
   final Future<void> Function(Map<String, String> values) onSubmit;
 
@@ -79,6 +89,25 @@ class _ApiFormState extends State<ApiForm> {
         _serverErrors = error.fields;
         _error = error.fields.isEmpty ? error.message : (other.isEmpty ? null : other.join('\n'));
       });
+    } catch (error) {
+      if (mounted) setState(() => _error = errorText(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _fill(FormFill fill) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final values = await fill.run();
+      for (final entry in values.entries) {
+        _controllers[entry.key]?.text = entry.value;
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = errorText(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -94,6 +123,11 @@ class _ApiFormState extends State<ApiForm> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final field in widget.fields) Padding(padding: const EdgeInsets.only(bottom: 12), child: _input(field)),
+            for (final fill in widget.fills)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: OutlinedButton.icon(onPressed: _busy ? null : () => _fill(fill), icon: Icon(fill.icon, size: 18), label: Text(fill.label)),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -150,6 +184,7 @@ Future<bool> showFormDialog(
   required List<FieldSpec> fields,
   required String submitLabel,
   required Future<void> Function(Map<String, String> values) onSubmit,
+  List<FormFill> fills = const [],
   String? success,
 }) async {
   final done = await showDialog<bool>(
@@ -163,6 +198,7 @@ Future<bool> showFormDialog(
             padding: const EdgeInsets.only(top: 8),
             child: ApiForm(
               fields: fields,
+              fills: fills,
               submitLabel: submitLabel,
               onSubmit: (values) async {
                 await onSubmit(values);
