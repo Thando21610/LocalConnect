@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -22,12 +24,15 @@ jobs:
       - name: Install dependencies
         working-directory: apps/localconnect_app
         run: flutter pub get
-      - name: Apply safe Dart fixes
+      - name: Check formatting of changed Dart files
         working-directory: apps/localconnect_app
-        run: dart fix --apply
-      - name: Format check
-        working-directory: apps/localconnect_app
-        run: dart format lib test
+        run: |
+          files="$(git diff --name-only origin/main...HEAD -- '*.dart' | sed 's#^apps/localconnect_app/##' | grep -E '^(lib|test)/' || true)"
+          if [ -z "$files" ]; then
+            echo "No Dart source files changed in this pull request."
+          else
+            dart format --output=none --set-exit-if-changed $files
+          fi
       - name: Static analysis
         working-directory: apps/localconnect_app
         run: flutter analyze
@@ -53,3 +58,24 @@ jobs:
         run: dotnet build LocalConnect.slnx --configuration Release
       - name: Run API integration tests
         run: dotnet test LocalConnect.slnx --configuration Release --no-build
+
+  browser-e2e:
+    name: Full browser journeys (isolated PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Chromium for Playwright
+        run: uv run --with playwright==1.57.0 playwright install --with-deps chromium
+      - name: Run isolated customer, business and admin journeys
+        run: tests/e2e/run.sh
