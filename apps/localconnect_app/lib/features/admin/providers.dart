@@ -7,11 +7,13 @@ import '../auth/session.dart';
 /// A cached admin request that is dropped when the account changes.
 FutureProvider<T> _admin<T>(Future<T> Function(Ref ref) load) => FutureProvider.autoDispose<T>((ref) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return load(ref);
 });
 
 Future<Paged<T>> _paged<T>(Ref ref, String path, T Function(Json) parse, Map<String, dynamic> query) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).one(path, (j) => Paged.fromJson(j, parse), query: query);
 }
 
@@ -20,6 +22,7 @@ final adminReportsProvider = _admin((ref) => ref.watch(apiClientProvider).many('
 final adminCategoriesProvider = _admin((ref) => ref.watch(apiClientProvider).many('/admin/categories', Category.fromJson));
 final adminAuditProvider = FutureProvider.autoDispose.family<List<AuditEntry>, int>((ref, page) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).many('/admin/audit', AuditEntry.fromJson, query: {'page': page});
 });
 
@@ -37,6 +40,7 @@ final adminBusinessesProvider = FutureProvider.autoDispose.family<Paged<Business
 
 final adminBusinessProvider = FutureProvider.autoDispose.family<AdminBusinessDetail, String>((ref, id) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).one('/admin/businesses/$id', AdminBusinessDetail.fromJson);
 });
 
@@ -48,6 +52,7 @@ final adminUsersProvider = FutureProvider.autoDispose.family<Paged<User>, UserFi
 
 final adminUserProvider = FutureProvider.autoDispose.family<AdminUserDetail, String>((ref, id) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).one('/admin/users/$id', AdminUserDetail.fromJson);
 });
 
@@ -59,6 +64,7 @@ final adminEnquiriesProvider = FutureProvider.autoDispose.family<Paged<EnquirySu
 
 final adminEnquiryProvider = FutureProvider.autoDispose.family<EnquiryDetail, String>((ref, id) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).one('/admin/enquiries/$id', EnquiryDetail.fromJson);
 });
 
