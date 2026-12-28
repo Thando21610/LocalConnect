@@ -14,6 +14,24 @@ typedef Search = ({String q, String location, int? categoryId, int page, Positio
 
 const Search _noSearch = (q: '', location: '', categoryId: null, page: 1, near: null, radiusKm: 25);
 
+final externalPlacesProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, Search>((ref, search) async {
+  final query = [search.q, search.location].where((v) => v.trim().isNotEmpty).join(' ').trim();
+  if (query.length < 2 && search.near == null) {
+    return {'configured': false, 'places': <dynamic>[], 'message': 'Search for a business or enter an area to discover nearby places.'};
+  }
+  final api = ref.watch(apiClientProvider);
+  final position = search.near;
+  final result = await api.post('/businesses/external-search', {
+    'query': query.isEmpty ? 'businesses near me' : query,
+    if (position != null) 'latitude': position.latitude,
+    if (position != null) 'longitude': position.longitude,
+    'radiusMeters': search.radiusKm * 1000,
+    'limit': 10,
+    'languageCode': 'en',
+  });
+  return Map<String, dynamic>.from(result as Map);
+});
+
 final searchProvider = FutureProvider.autoDispose.family<Paged<Business>, Search>((ref, search) async {
   refreshWhileVisible(ref, interval: const Duration(seconds: 30));
   final api = ref.watch(apiClientProvider);
@@ -91,6 +109,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final scheme = Theme.of(context).colorScheme;
     final categories = ref.watch(categoriesProvider);
     final results = ref.watch(searchProvider(_search));
+    final externalPlaces = ref.watch(externalPlacesProvider(_search));
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final signedOut = ref.watch(sessionProvider).user == null;
 
@@ -259,6 +278,48 @@ class _HomePageState extends ConsumerState<HomePage> {
                 Pager(page: page.page, hasMore: page.hasMore, onPage: (p) => _apply(categoryId: _search.categoryId, page: p)),
               ],
             );
+          },
+        ),
+        const SizedBox(height: 24),
+        Text('More businesses nearby', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        const Text('External Google Maps discovery. These businesses are not yet claimed or verified on LocalConnect.'),
+        const SizedBox(height: 8),
+        externalPlaces.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (error, _) => Row(children: [
+            const Expanded(child: Text('External discovery is temporarily unavailable.')),
+            TextButton(onPressed: () => ref.invalidate(externalPlacesProvider(_search)), child: const Text('Retry')),
+          ]),
+          data: (data) {
+            final places = (data['places'] as List<dynamic>? ?? []);
+            if (data['configured'] != true) {
+              return Card(child: ListTile(
+                leading: const Icon(Icons.public),
+                title: const Text('Google Places is not configured yet'),
+                subtitle: Text(data['message']?.toString() ?? 'Ask the administrator to configure external discovery.'),
+              ));
+            }
+            if (places.isEmpty) {
+              return Card(child: ListTile(
+                leading: const Icon(Icons.search_off),
+                title: const Text('No external matches found'),
+                subtitle: Text(data['message']?.toString() ?? 'Try a wider search area.'),
+              ));
+            }
+            return Column(children: [
+              for (final item in places)
+                Card(child: ListTile(
+                  leading: const Icon(Icons.storefront_outlined),
+                  title: Text(item['name']?.toString() ?? 'Business'),
+                  subtitle: Text([
+                    item['address']?.toString() ?? '',
+                    if (item['rating'] != null) '★ ${item['rating']} (${item['userRatingCount'] ?? 0})',
+                    'From Google Maps · Not yet claimed',
+                  ].where((v) => v.isNotEmpty).join(' · ')),
+                  isThreeLine: true,
+                )),
+            ]);
           },
         ),
         if (signedOut) ...[
