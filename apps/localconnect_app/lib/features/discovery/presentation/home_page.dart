@@ -15,6 +15,7 @@ typedef Search = ({String q, String location, int? categoryId, int page, Positio
 const Search _noSearch = (q: '', location: '', categoryId: null, page: 1, near: null, radiusKm: 25);
 
 final searchProvider = FutureProvider.autoDispose.family<Paged<Business>, Search>((ref, search) async {
+  refreshWhileVisible(ref, interval: const Duration(seconds: 30));
   final api = ref.watch(apiClientProvider);
   final filters = {
     if (search.q.isNotEmpty) 'q': search.q,
@@ -175,20 +176,29 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
         ),
         const SizedBox(height: 20),
-        categories.maybeWhen(
+        categories.when(
           data: (items) => Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final c in items)
+              for (final category in items)
                 FilterChip(
-                  label: Text(c.name),
-                  selected: _search.categoryId == c.id,
-                  onSelected: (on) => _apply(categoryId: on ? c.id : null),
+                  label: Text(category.name),
+                  selected: _search.categoryId == category.id,
+                  onSelected: (on) => _apply(categoryId: on ? category.id : null),
                 ),
             ],
           ),
-          orElse: () => const SizedBox.shrink(),
+          loading: () => const LinearProgressIndicator(),
+          error: (error, _) => Row(
+            children: [
+              const Expanded(child: Text('Categories could not load.')),
+              TextButton(
+                onPressed: () => ref.invalidate(categoriesProvider),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         Text(_search.near == null ? 'Verified businesses' : 'Nearest verified businesses', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
