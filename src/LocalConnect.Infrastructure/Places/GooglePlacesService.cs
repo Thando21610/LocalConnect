@@ -89,8 +89,8 @@ public sealed class GooglePlacesService(
         {
             logger.LogWarning("Google Places returned HTTP {StatusCode}.", (int)response.StatusCode);
             if ((int)response.StatusCode >= 500)
-                throw AppException.Unavailable("External business discovery is temporarily unavailable.");
-            throw AppException.Unavailable("External business discovery could not complete. Check the Google Places API configuration.");
+                throw new AppException(503, "External business discovery is temporarily unavailable.");
+            throw new AppException(503, "External business discovery could not complete. Check the Google Places API configuration.");
         }
 
         var result = await response.Content.ReadFromJsonAsync<PlacesResponse>(cancellationToken: ct) ?? new();
