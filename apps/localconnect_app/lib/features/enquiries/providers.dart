@@ -23,6 +23,7 @@ final inboxFilterProvider = NotifierProvider<InboxFilter, String?>(InboxFilter.n
 
 final inboxProvider = FutureProvider.autoDispose<List<EnquirySummary>>((ref) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 15));
   final prefix = _prefix(ref);
   // The business endpoint filters on the server; a customer's short list is filtered on screen.
   final status = prefix.isEmpty ? null : ref.watch(inboxFilterProvider);
@@ -31,10 +32,12 @@ final inboxProvider = FutureProvider.autoDispose<List<EnquirySummary>>((ref) {
 
 final quotesProvider = FutureProvider.autoDispose<List<Quote>>((ref) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 20));
   return ref.watch(apiClientProvider).many('${_prefix(ref)}/quotes', Quote.fromJson);
 });
 
 final threadProvider = FutureProvider.autoDispose.family<EnquiryDetail, String>((ref, id) {
   ref.watch(userIdProvider);
+  refreshWhileVisible(ref, interval: const Duration(seconds: 10));
   return ref.watch(apiClientProvider).one('/enquiries/$id', EnquiryDetail.fromJson);
 });
