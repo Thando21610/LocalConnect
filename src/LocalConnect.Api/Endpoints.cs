@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using LocalConnect.Application;
 using LocalConnect.Application.Services;
 using LocalConnect.Domain;
+using LocalConnect.Infrastructure.Places;
 
 namespace LocalConnect.Api;
 
@@ -58,6 +59,10 @@ public static class Endpoints
     private static void MapDirectory(RouteGroupBuilder api)
     {
         api.MapGet("/categories", async (DirectoryService s, CancellationToken ct) => Results.Ok(await s.CategoriesAsync(false, ct)));
+        // External Google listings are discovery-only until the owner claims and verifies them in LocalConnect.
+        api.MapPost("/businesses/external-search", async (ExternalPlaceSearchRequest request, GooglePlacesService places, CancellationToken ct) =>
+            Results.Ok(await places.SearchAsync(request, ct)))
+            .RequireRateLimiting(Policies.AssistantRateLimit);
         api.MapGet("/businesses", async (string? q, int? categoryId, string? location, int? page, int? pageSize, DirectoryService s, CancellationToken ct) =>
             Results.Ok(await s.SearchAsync(q, categoryId, location, page, pageSize, ct)));
         // POST so that device coordinates stay out of URLs and access logs.
