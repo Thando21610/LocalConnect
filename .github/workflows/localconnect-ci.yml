@@ -61,7 +61,7 @@ jobs:
 
   browser-e2e:
     name: Full browser journeys (isolated PostgreSQL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
