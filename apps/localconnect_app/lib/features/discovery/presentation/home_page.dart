@@ -140,8 +140,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     icon: const Icon(Icons.my_location, size: 18),
                     label: Text(_locating ? 'Finding you' : 'Near me'),
                   ),
-                  if (!signedOut)
-                    OutlinedButton.icon(
+                  OutlinedButton.icon(
                       onPressed: () => context.go('/assistant'),
                       icon: const Icon(Icons.assistant_outlined, size: 18),
                       label: const Text('Help me choose'),
@@ -206,7 +205,22 @@ class _HomePageState extends ConsumerState<HomePage> {
                 return EmptyState(
                   icon: Icons.location_off_outlined,
                   title: 'No businesses within ${_search.radiusKm} km',
-                  message: 'Choose a wider distance, or search by town. Only businesses that have added a location appear here.',
+                  message: 'Some businesses have not added map coordinates yet. Widen the search or use the town/area field to find listings without GPS locations.',
+                  action: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => _apply(categoryId: _search.categoryId, radiusKm: 100),
+                        child: const Text('Search within 100 km'),
+                      ),
+                      FilledButton(
+                        onPressed: () => _apply(categoryId: _search.categoryId, stopNearby: true),
+                        child: const Text('Use town or area instead'),
+                      ),
+                    ],
+                  ),
                 );
               }
               final filtered = _search != _noSearch;
