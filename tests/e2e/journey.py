@@ -269,6 +269,22 @@ def discovery_and_conversation(owner, admin, customer):
     step("owner dashboard reflects the accepted quotation")
 
 
+
+def guest_recommendations(browser_window):
+    guest = browser_window(390, 844)
+    go(guest, "/")
+    press(guest, "Help me choose")
+    fill(guest, "What do you need?", "geyser repairs")
+    press(guest, "Suggest businesses")
+    see(guest, BUSINESS)
+    step("guest can request recommendations and receives a verified directory listing")
+
+    go(guest, "/admin")
+    assert "/signin" in guest.url, f"guest was not redirected from admin: {guest.url}"
+    step("guest cannot open the administrator workspace")
+
+
+
 def location(browser_window):
     near = browser_window(390, 844, geolocation=NEARBY)
     near.goto(WEB)
@@ -466,6 +482,7 @@ def main():
             admin = window()
             customer = window(390, 844)
             discovery_and_conversation(owner, admin, customer)
+            guest_recommendations(window)
             location(window)
             second = administration(owner, admin)
             # The first owner signs back in for billing.
