@@ -6,6 +6,7 @@ using LocalConnect.Application.Services;
 using LocalConnect.Domain;
 using LocalConnect.Infrastructure.Ai;
 using LocalConnect.Infrastructure.Persistence;
+using LocalConnect.Infrastructure.Places;
 using LocalConnect.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,18 @@ builder.Services.AddSingleton<ICredentialHasher, CredentialHasher>();
 builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DirectoryService>();
+builder.Services.AddSingleton(new GooglePlacesOptions
+{
+    Enabled = string.Equals(config["GOOGLE_PLACES_ENABLED"], "true", StringComparison.OrdinalIgnoreCase),
+    ApiKey = config["GOOGLE_PLACES_API_KEY"],
+    MaxResults = config.GetValue("GooglePlaces:MaxResults", 10),
+    DefaultRadiusMeters = config.GetValue("GooglePlaces:DefaultRadiusMeters", 25000d),
+});
+builder.Services.AddHttpClient<GooglePlacesService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
 builder.Services.AddScoped<BusinessService>();
 builder.Services.AddScoped<EnquiryService>();
 builder.Services.AddScoped<AdminService>();
