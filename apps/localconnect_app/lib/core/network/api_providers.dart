@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +30,13 @@ final apiClientProvider = Provider<ApiClient>(
   (ref) => ApiClient(ref.watch(dioProvider), ref.watch(secureTokenStoreProvider)),
 );
 
-final categoriesProvider = FutureProvider<List<Category>>(
-  (ref) => ref.watch(apiClientProvider).many('/categories', Category.fromJson),
-);
+/// Polls visible API-backed screens so new listings and updates appear without a manual reload.
+void refreshWhileVisible(Ref ref, {Duration interval = const Duration(seconds: 30)}) {
+  final timer = Timer.periodic(interval, (_) => ref.invalidateSelf());
+  ref.onDispose(timer.cancel);
+}
+
+final categoriesProvider = FutureProvider.autoDispose<List<Category>>((ref) {
+  refreshWhileVisible(ref);
+  return ref.watch(apiClientProvider).many('/categories', Category.fromJson);
+});

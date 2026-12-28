@@ -267,6 +267,6 @@ public static class Endpoints
             return lease.IsAcquired
                 ? Results.Ok(await s.RecommendAsync(r, ct))
                 : Results.Problem("The assistant has reached today's limit. Use search instead.", statusCode: 429);
-        }).RequireAuthorization().RequireRateLimiting(Policies.AssistantRateLimit);
+        }).RequireRateLimiting(Policies.AssistantRateLimit);
     }
 }

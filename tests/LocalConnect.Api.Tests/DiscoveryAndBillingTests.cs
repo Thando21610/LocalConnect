@@ -160,10 +160,9 @@ public sealed class DiscoveryAndBillingTests(ApiFactory api)
         var word = "zebrafix" + Guid.NewGuid().ToString("N")[..8];
         var (_, business) = await ListedAsync(word + " repairs", null, null);
         var (customer, _) = await api.RegisterAsync("customer");
-        Assert.Equal(HttpStatusCode.Unauthorized,
-            await api.CreateClient().Status(HttpMethod.Post, "/api/v1/assistant/recommend", new AssistantRequest(word)));
-
-        var fallback = await customer.PostOk<AssistantResponse>("/api/v1/assistant/recommend", new AssistantRequest("I need " + word));
+        // Public discovery and recommendations work for guests; only real directory records are returned.
+        var guest = api.CreateClient();
+        var fallback = await guest.PostOk<AssistantResponse>("/api/v1/assistant/recommend", new AssistantRequest("I need " + word));
         Assert.False(fallback.UsedAi);
         Assert.Equal(business.Id, Assert.Single(fallback.Businesses).Id);
     }

@@ -45,7 +45,7 @@ String? _guard(Session session, Uri uri) {
           : path == '/saved'
               ? Role.customer
               : null;
-  final signedInOnly = needed != null || path == '/account' || path == '/assistant' || path.startsWith('/enquiries') || path == '/quotes';
+  final signedInOnly = needed != null || path == '/account' || path.startsWith('/enquiries') || path == '/quotes';
   if (signedInOnly && role == null) { return Uri(path: '/signin', queryParameters: {'next': '$uri'}).toString(); }
   if (needed != null && role != needed) { return '/'; }
   return null;
