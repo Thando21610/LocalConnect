@@ -11,9 +11,10 @@ import '../../auth/session.dart';
 import '../../enquiries/providers.dart';
 import '../../saved/saved_page.dart';
 
-final businessProvider = FutureProvider.autoDispose.family<BusinessDetail, String>(
-  (ref, id) => ref.watch(apiClientProvider).one('/businesses/$id', BusinessDetail.fromJson),
-);
+final businessProvider = FutureProvider.autoDispose.family<BusinessDetail, String>((ref, id) {
+  refreshWhileVisible(ref, interval: const Duration(seconds: 30));
+  return ref.watch(apiClientProvider).one('/businesses/$id', BusinessDetail.fromJson);
+});
 
 class BusinessPage extends ConsumerWidget {
   const BusinessPage({super.key, required this.id});
