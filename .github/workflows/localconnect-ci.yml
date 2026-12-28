@@ -22,12 +22,9 @@ jobs:
       - name: Install dependencies
         working-directory: apps/localconnect_app
         run: flutter pub get
-      - name: Apply safe Dart fixes
-        working-directory: apps/localconnect_app
-        run: dart fix --apply
       - name: Format check
         working-directory: apps/localconnect_app
-        run: dart format lib test
+        run: dart format --output=none --set-exit-if-changed lib test
       - name: Static analysis
         working-directory: apps/localconnect_app
         run: flutter analyze
@@ -53,3 +50,24 @@ jobs:
         run: dotnet build LocalConnect.slnx --configuration Release
       - name: Run API integration tests
         run: dotnet test LocalConnect.slnx --configuration Release --no-build
+
+  browser-e2e:
+    name: Full browser journeys (isolated PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install Chromium for Playwright
+        run: uv run --with playwright==1.57.0 playwright install --with-deps chromium
+      - name: Run isolated customer, business and admin journeys
+        run: tests/e2e/run.sh
